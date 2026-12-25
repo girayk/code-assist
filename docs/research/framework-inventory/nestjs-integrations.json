@@ -1,0 +1,567 @@
+{
+  "name": "nestjs-integrations",
+  "status": "research",
+  "features": {
+    "graphqlResolver": {
+      "source": "../nestjs-ext-graphql.md",
+      "snapshot": {
+        "@nestjs/graphql": "14.2.2"
+      },
+      "match": {
+        "kind": "classDecorator",
+        "origin": "@nestjs/graphql",
+        "anyOf": [
+          "Resolver"
+        ]
+      },
+      "extract": [
+        "symbol",
+        "target"
+      ],
+      "scope": "schema",
+      "boundary": "Resolve code-first versus schema-first before requiring metadata.",
+      "contextHints": [
+        "provider"
+      ]
+    },
+    "graphqlTypes": {
+      "source": "../nestjs-ext-graphql.md",
+      "snapshot": {
+        "@nestjs/graphql": "14.2.2"
+      },
+      "match": {
+        "kind": "call",
+        "origin": "@nestjs/graphql",
+        "anyOf": [
+          "registerEnumType",
+          "createUnionType"
+        ]
+      },
+      "extract": [
+        "name",
+        "types",
+        "options"
+      ],
+      "scope": "schema",
+      "relations": [
+        "graphqlResolver"
+      ],
+      "candidateRefs": [
+        "NEST-GQL-001",
+        "NEST-GQL-002",
+        "NEST-GQL-003"
+      ],
+      "boundary": "Preserve lazy factories and generated metadata."
+    },
+    "openApi": {
+      "source": "../nestjs-ext-swagger.md",
+      "snapshot": {
+        "@nestjs/swagger": "12.1.3"
+      },
+      "match": {
+        "kind": "decorator",
+        "origin": "@nestjs/swagger",
+        "anyOf": [
+          "ApiExtension",
+          "ApiProperty"
+        ]
+      },
+      "extract": [
+        "key",
+        "owner",
+        "effectiveType"
+      ],
+      "scope": "document",
+      "candidateRefs": [
+        "NEST-OAS-001",
+        "NEST-OAS-002"
+      ],
+      "boundary": "An undefined effective type alone does not prove a cycle.",
+      "contextHints": [
+        "controller"
+      ]
+    },
+    "cqrs": {
+      "source": "../nestjs-ext-cqrs.md",
+      "snapshot": {
+        "@nestjs/cqrs": "12.1.3"
+      },
+      "match": {
+        "kind": "classDecorator",
+        "origin": "@nestjs/cqrs",
+        "anyOf": [
+          "CommandHandler",
+          "QueryHandler"
+        ]
+      },
+      "extract": [
+        "kind",
+        "token",
+        "execute"
+      ],
+      "scope": "application",
+      "candidateRefs": [
+        "NEST-CQRS-001",
+        "NEST-CQRS-002"
+      ],
+      "boundary": "Method presence does not prove a return type.",
+      "contextHints": [
+        "provider"
+      ]
+    },
+    "schedule": {
+      "source": "../nestjs-ext-schedule.md",
+      "snapshot": {
+        "@nestjs/schedule": "12.0.4"
+      },
+      "match": {
+        "kind": "methodDecorator",
+        "origin": "@nestjs/schedule",
+        "anyOf": [
+          "Cron",
+          "Interval",
+          "Timeout"
+        ]
+      },
+      "extract": [
+        "name",
+        "kind",
+        "registry",
+        "lifetime"
+      ],
+      "scope": "application",
+      "candidateRefs": [
+        "NEST-SCHED-001",
+        "NEST-SCHED-002",
+        "NEST-SCHED-003"
+      ],
+      "boundary": "Same name in another registry or kind can be valid.",
+      "contextHints": [
+        "provider"
+      ]
+    },
+    "queue": {
+      "source": "../nestjs-ext-queues.md",
+      "snapshot": {
+        "@nestjs/bullmq": "12.0.2"
+      },
+      "match": {
+        "kind": "binding",
+        "origin": "@nestjs/bullmq",
+        "anyOf": [
+          "Processor",
+          "QueueEventsListener",
+          "BullRegistrar.register"
+        ]
+      },
+      "extract": [
+        "host",
+        "role",
+        "base",
+        "process",
+        "order"
+      ],
+      "scope": "application",
+      "candidateRefs": [
+        "NEST-QUEUE-001",
+        "NEST-QUEUE-002",
+        "NEST-QUEUE-003"
+      ],
+      "boundary": "Exclude legacy Bull and preserve automatic mode.",
+      "contextHints": [
+        "provider"
+      ]
+    },
+    "eventListener": {
+      "source": "../nestjs-ext-events.md",
+      "snapshot": {
+        "@nestjs/event-emitter": "12.0.3"
+      },
+      "match": {
+        "kind": "methodDecorator",
+        "origin": "@nestjs/event-emitter",
+        "anyOf": [
+          "OnEvent"
+        ]
+      },
+      "extract": [
+        "event",
+        "options",
+        "scope"
+      ],
+      "scope": "application",
+      "boundary": "Preserve request context reuse.",
+      "contextHints": [
+        "provider"
+      ]
+    },
+    "configuration": {
+      "source": "../nestjs-ext-config.md",
+      "snapshot": {
+        "@nestjs/config": "12.1.1"
+      },
+      "match": {
+        "kind": "methodCall",
+        "origin": "@nestjs/config",
+        "anyOf": [
+          "ConfigModule.forRoot"
+        ]
+      },
+      "extract": [
+        "validate",
+        "validationSchema",
+        "overrides"
+      ],
+      "scope": "call",
+      "candidateRefs": [
+        "NEST-CONFIG-001"
+      ],
+      "boundary": "Inspect truthiness only, never load environment values.",
+      "contextHints": [
+        "module"
+      ]
+    },
+    "cache": {
+      "source": "../nestjs-ext-cache-manager.md",
+      "snapshot": {
+        "@nestjs/cache-manager": "12.0.5"
+      },
+      "match": {
+        "kind": "binding",
+        "origin": "@nestjs/cache-manager",
+        "anyOf": [
+          "CacheInterceptor",
+          "CacheKey"
+        ]
+      },
+      "extract": [
+        "target",
+        "responseMode",
+        "keyStrategy"
+      ],
+      "scope": "handler",
+      "candidateRefs": [
+        "NEST-CACHE-001"
+      ],
+      "boundary": "Verify passthrough and custom tracking separately.",
+      "contextHints": [
+        "interceptor",
+        "response"
+      ]
+    },
+    "rateLimit": {
+      "source": "../nestjs-ext-throttler.md",
+      "snapshot": {
+        "@nestjs/throttler": "6.8.0"
+      },
+      "match": {
+        "kind": "binding",
+        "origin": "@nestjs/throttler",
+        "anyOf": [
+          "Throttle",
+          "ThrottlerModule.forRoot"
+        ]
+      },
+      "extract": [
+        "limit",
+        "ttl",
+        "blockDuration",
+        "overrides"
+      ],
+      "scope": "handler",
+      "candidateRefs": [
+        "NEST-THROTTLE-001"
+      ],
+      "boundary": "Numeric strings can pass.",
+      "contextHints": [
+        "guard"
+      ]
+    },
+    "health": {
+      "source": "../nestjs-ext-terminus.md",
+      "snapshot": {
+        "@nestjs/terminus": "12.2.1"
+      },
+      "match": {
+        "kind": "conversion",
+        "origin": "@nestjs/terminus",
+        "anyOf": [
+          "toMs",
+          "toBytes"
+        ]
+      },
+      "extract": [
+        "valueKind",
+        "unit",
+        "conversionPath"
+      ],
+      "scope": "call",
+      "candidateRefs": [
+        "NEST-HEALTH-001",
+        "NEST-HEALTH-002"
+      ],
+      "boundary": "Only traced conversions use these grammars.",
+      "contextHints": [
+        "provider"
+      ]
+    },
+    "repositoryToken": {
+      "source": "../nestjs-ext-typeorm.md",
+      "snapshot": {
+        "@nestjs/typeorm": "12.0.3"
+      },
+      "match": {
+        "kind": "call",
+        "origin": "@nestjs/typeorm",
+        "anyOf": [
+          "getRepositoryToken",
+          "InjectRepository"
+        ]
+      },
+      "extract": [
+        "dataSource",
+        "schemaTarget",
+        "schemaName"
+      ],
+      "scope": "module",
+      "candidateRefs": [
+        "NEST-TYPEORM-001"
+      ],
+      "boundary": "Only integration token generation. No database architecture rule.",
+      "contextHints": [
+        "injection"
+      ]
+    },
+    "sequelizeRegistration": {
+      "source": "../nestjs-ext-sequelize.md",
+      "snapshot": {
+        "@nestjs/sequelize": "12.0.1"
+      },
+      "match": {
+        "kind": "methodCall",
+        "origin": "@nestjs/sequelize",
+        "anyOf": [
+          "SequelizeModule.forRoot",
+          "SequelizeModule.forRootAsync"
+        ]
+      },
+      "extract": [
+        "connection",
+        "autoLoadModels",
+        "synchronize"
+      ],
+      "scope": "application",
+      "boundary": "Runtime connection failure is not a source violation.",
+      "contextHints": [
+        "module"
+      ]
+    },
+    "mongooseRegistration": {
+      "source": "../nestjs-ext-mongoose.md",
+      "snapshot": {
+        "@nestjs/mongoose": "12.0.2"
+      },
+      "match": {
+        "kind": "methodCall",
+        "origin": "@nestjs/mongoose",
+        "anyOf": [
+          "MongooseModule.forRoot",
+          "MongooseModule.forRootAsync"
+        ]
+      },
+      "extract": [
+        "connection",
+        "retryOptions"
+      ],
+      "scope": "application",
+      "boundary": "Retry defaults are optional.",
+      "contextHints": [
+        "module"
+      ]
+    },
+    "httpClient": {
+      "source": "../nestjs-ext-axios.md",
+      "snapshot": {
+        "@nestjs/axios": "12.0.2"
+      },
+      "match": {
+        "kind": "member",
+        "origin": "@nestjs/axios",
+        "anyOf": [
+          "HttpService",
+          "axiosRef"
+        ]
+      },
+      "extract": [
+        "receiver",
+        "returnKind"
+      ],
+      "scope": "provider",
+      "boundary": "Observable and direct access are valid.",
+      "contextHints": [
+        "provider"
+      ]
+    },
+    "passport": {
+      "source": "../nestjs-ext-passport.md",
+      "snapshot": {
+        "@nestjs/passport": "12.0.2"
+      },
+      "match": {
+        "kind": "call",
+        "origin": "@nestjs/passport",
+        "anyOf": [
+          "PassportStrategy"
+        ]
+      },
+      "extract": [
+        "strategy",
+        "validate",
+        "callbackArity"
+      ],
+      "scope": "provider",
+      "boundary": "Property functions can be valid.",
+      "contextHints": [
+        "provider"
+      ]
+    },
+    "jwtSigning": {
+      "source": "../nestjs-ext-jwt.md",
+      "snapshot": {
+        "@nestjs/jwt": "12.0.5"
+      },
+      "match": {
+        "kind": "methodCall",
+        "origin": "@nestjs/jwt",
+        "anyOf": [
+          "JwtService.sign",
+          "JwtService.signAsync"
+        ]
+      },
+      "extract": [
+        "payloadKind",
+        "optionNames"
+      ],
+      "scope": "call",
+      "candidateRefs": [
+        "NEST-JWT-001"
+      ],
+      "boundary": "Include inherited options and exclude all secret values.",
+      "contextHints": [
+        "provider"
+      ]
+    },
+    "staticAssets": {
+      "source": "../nestjs-ext-serve-static.md",
+      "snapshot": {
+        "@nestjs/serve-static": "12.1.1"
+      },
+      "match": {
+        "kind": "methodCall",
+        "origin": "@nestjs/serve-static",
+        "anyOf": [
+          "ServeStaticModule.forRoot"
+        ]
+      },
+      "extract": [
+        "root",
+        "prefix",
+        "exclusions"
+      ],
+      "scope": "application",
+      "boundary": "Fallback alone does not prove route overlap.",
+      "contextHints": [
+        "route"
+      ]
+    },
+    "cliProject": {
+      "source": "../nestjs-ext-cli.md",
+      "snapshot": {
+        "@nestjs/cli": "12.0.15"
+      },
+      "match": {
+        "kind": "configuration",
+        "origin": "@nestjs/cli",
+        "anyOf": [
+          "nest-cli.json"
+        ]
+      },
+      "extract": [
+        "projects",
+        "selectedProject",
+        "sourceRoot",
+        "generateOptions"
+      ],
+      "scope": "consumer",
+      "boundary": "Selection and per-schematic overrides precede fallback defaults.",
+      "conventionExamples": [
+        {
+          "suffix": ".controller.ts",
+          "source": "user example",
+          "verification": "schematic version and options pending",
+          "enforce": false,
+          "roleHint": "controller"
+        },
+        {
+          "suffix": ".module.ts",
+          "source": "user example",
+          "verification": "schematic version and options pending",
+          "enforce": false,
+          "roleHint": "module"
+        },
+        {
+          "suffix": ".guard.ts",
+          "source": "user example",
+          "verification": "schematic version and options pending",
+          "enforce": false,
+          "roleHint": "guard"
+        },
+        {
+          "suffix": ".pipe.ts",
+          "source": "user example",
+          "verification": "schematic version and options pending",
+          "enforce": false,
+          "roleHint": "pipe"
+        },
+        {
+          "suffix": ".interceptor.ts",
+          "source": "user example",
+          "verification": "schematic version and options pending",
+          "enforce": false,
+          "roleHint": "interceptor"
+        },
+        {
+          "suffix": ".filter.ts",
+          "source": "user example",
+          "verification": "schematic version and options pending",
+          "enforce": false,
+          "roleHint": "filter"
+        },
+        {
+          "suffix": ".middleware.ts",
+          "source": "user example",
+          "verification": "schematic version and options pending",
+          "enforce": false,
+          "roleHint": "middleware"
+        },
+        {
+          "suffix": ".gateway.ts",
+          "source": "user example",
+          "verification": "schematic version and options pending",
+          "enforce": false,
+          "roleHint": "gateway"
+        },
+        {
+          "suffix": ".resolver.ts",
+          "source": "user example",
+          "verification": "schematic version and options pending",
+          "enforce": false,
+          "roleHint": "graphqlResolver"
+        }
+      ],
+      "contextHints": [
+        "module"
+      ]
+    }
+  }
+}

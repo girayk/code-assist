@@ -1,0 +1,30 @@
+name: Bug report
+description: Report a bug, false positive, or hook issue in the code-assist engine or CLI.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! For `[GAP]` / `unknown` analysis entries, please use [code-assist-gaps](https://github.com/girayk/code-assist-gaps/issues/new/choose). For security issues, use [Private Vulnerability Reporting](https://github.com/girayk/code-assist/security/advisories/new).
+  - type: input
+    id: version
+    attributes:
+      label: code-assist version & Node.js version
+      placeholder: "e.g. 0.1.0, Node 22.14.0, packs v2026.12.18.10"
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the unexpected behavior and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: Include a small synthetic snippet (no private code, paths, or secrets) and exact command/hook output.
+      render: typescript
+    validations:
+      required: true

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a static analysis gap ([GAP])
+    url: https://github.com/girayk/code-assist-gaps/issues/new/choose
+    about: Share a sanitized [GAP] / unknown entry (or use the Share button in the panel).
+  - name: Request or report a framework pack
+    url: https://github.com/girayk/code-assist-packs/issues/new/choose
+    about: Suggest a new library/framework pack or report a pack rule issue.

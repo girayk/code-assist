@@ -1,0 +1,18 @@
+name: Feature request
+description: Propose an engine capability, CLI improvement, or adapter enhancement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+      description: What issue does this solve? Note that framework-specific rules belong in code-assist-packs, not src/.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Keep proposals deterministic, offline, and library-agnostic.
+    validations:
+      required: true

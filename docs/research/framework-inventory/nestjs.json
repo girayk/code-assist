@@ -1,0 +1,1265 @@
+{
+  "name": "nestjs",
+  "type": "framework",
+  "status": "research",
+  "snapshot": {
+    "@nestjs/core": "12.7.2"
+  },
+  "features": {
+    "module": {
+      "source": "../nestjs-core.md",
+      "match": {
+        "kind": "classDecorator",
+        "origin": "@nestjs/common",
+        "anyOf": [
+          "Module"
+        ]
+      },
+      "extract": [
+        "symbol",
+        "imports",
+        "providers",
+        "controllers",
+        "exports"
+      ],
+      "scope": "application",
+      "relations": [
+        "provider",
+        "controller"
+      ],
+      "candidateRefs": [
+        "NEST-MOD-001",
+        "NEST-MOD-002",
+        "NEST-MOD-003",
+        "NEST-MOD-004",
+        "NEST-MOD-005",
+        "NEST-MOD-006",
+        "NEST-MOD-007",
+        "NEST-MOD-008",
+        "NEST-MOD-009"
+      ],
+      "boundary": "Resolve dynamic module metadata and deferred imports. An imported provider is not automatically exportable."
+    },
+    "globalModule": {
+      "source": "../nestjs-core.md",
+      "match": {
+        "kind": "classDecorator",
+        "origin": "@nestjs/common",
+        "anyOf": [
+          "Global"
+        ]
+      },
+      "extract": [
+        "symbol",
+        "exports"
+      ],
+      "scope": "application",
+      "relations": [
+        "module"
+      ],
+      "boundary": "Only registered global modules participate in visibility."
+    },
+    "injectable": {
+      "source": "../nestjs-core.md",
+      "match": {
+        "kind": "classDecorator",
+        "origin": "@nestjs/common",
+        "anyOf": [
+          "Injectable"
+        ]
+      },
+      "extract": [
+        "symbol",
+        "scope"
+      ],
+      "scope": "declaration",
+      "relations": [
+        "provider"
+      ],
+      "boundary": "A decorated class alone does not prove a registration."
+    },
+    "provider": {
+      "source": "../nestjs-core.md",
+      "match": {
+        "kind": "metadataEntry",
+        "origin": "module",
+        "anyOf": [
+          "providers"
+        ]
+      },
+      "extract": [
+        "moduleId",
+        "index",
+        "token",
+        "binding",
+        "scope"
+      ],
+      "scope": "module",
+      "relations": [
+        "module",
+        "injectable",
+        "injection"
+      ],
+      "candidateRefs": [
+        "NEST-PRV-001"
+      ],
+      "boundary": "Retain explicit undefined useValue and distinguish class shorthand from custom bindings.",
+      "bindings": {
+        "classShorthand": {
+          "token": "entry.symbol",
+          "implementation": "entry.symbol"
+        },
+        "useClass": {
+          "token": "entry.provide",
+          "implementation": "entry.useClass"
+        },
+        "useExisting": {
+          "token": "entry.provide",
+          "aliasOf": "entry.useExisting"
+        },
+        "useValue": {
+          "token": "entry.provide",
+          "presence": "ownKey"
+        },
+        "useFactory": {
+          "token": "entry.provide",
+          "dependencies": "entry.inject",
+          "result": "staticReturnEvidence"
+        }
+      },
+      "project": {
+        "token": "tokenIdentity",
+        "aliasOf": "tokenIdentity",
+        "factoryInjectItems": "tokenIdentity"
+      }
+    },
+    "injection": {
+      "source": "../nestjs-core.md",
+      "match": {
+        "kind": "dependencySite",
+        "origin": "provider-or-controller",
+        "anyOf": [
+          "constructorParameter",
+          "property",
+          "factoryInject"
+        ]
+      },
+      "extract": [
+        "ownerRegistration",
+        "explicitToken",
+        "declaredType",
+        "runtimeToken",
+        "optional",
+        "index"
+      ],
+      "scope": "module",
+      "relations": [
+        "provider",
+        "controller"
+      ],
+      "candidateRefs": [
+        "NEST-DI-001",
+        "NEST-DI-006",
+        "NEST-DI-007",
+        "NEST-DI-008",
+        "NEST-DI-009",
+        "NEST-DI-010",
+        "NEST-DI-011",
+        "NEST-DI-012"
+      ],
+      "boundary": "A type annotation alone cannot prove token identity. Preserve explicit unresolved tokens.",
+      "resolve": {
+        "selectToken": [
+          {
+            "when": "constructor Inject with arguments",
+            "origin": "@nestjs/common",
+            "read": "Inject.arguments[0]",
+            "project": "tokenIdentity",
+            "onKnownFalsy": "design:type",
+            "allowParameterTypeFallback": false
+          },
+          {
+            "when": "constructor Inject without arguments",
+            "readFirstAvailable": [
+              "design:type",
+              "design:paramtypes[index]"
+            ]
+          },
+          {
+            "when": "implicit constructor dependency",
+            "read": "design:paramtypes[index]"
+          },
+          {
+            "when": "property Inject",
+            "read": "Inject.arguments[0]",
+            "project": "tokenIdentity",
+            "onOmittedOrKnownFalsy": "design:type"
+          },
+          {
+            "when": "factory dependency",
+            "read": "raw token or wrapped token field",
+            "project": "tokenIdentity"
+          }
+        ],
+        "lookup": {
+          "registry": "provider",
+          "within": [
+            "consumer",
+            "application",
+            "moduleVisibility",
+            "resolutionContext"
+          ],
+          "key": "token",
+          "follow": "aliasOf",
+          "matchBy": {
+            "string": "value",
+            "class": "runtimeIdentity",
+            "function": "runtimeIdentity",
+            "symbol": "runtimeIdentity"
+          }
+        },
+        "retain": [
+          "ownerRegistration",
+          "targetRegistration",
+          "aliasPath",
+          "optional",
+          "sourceLocations",
+          "directTargetRegistration",
+          "requestedTokenTrace",
+          "registeredTokenTrace"
+        ],
+        "unresolvedMetadata": "indeterminate"
+      },
+      "identityExamples": {
+        "directSelfReference": {
+          "compare": [
+            "ownerRegistration",
+            "directTargetRegistration"
+          ],
+          "requires": [
+            "sameRegistration",
+            "requiredDependency"
+          ],
+          "candidateRefs": [
+            "NEST-DI-009",
+            "NEST-DI-010"
+          ]
+        },
+        "indirectReturnToOwner": {
+          "inspect": [
+            "aliasPath",
+            "deferredEdges",
+            "resolutionEntry",
+            "contextId"
+          ],
+          "delegate": "dependencyCycle"
+        }
+      }
+    },
+    "dependencyCycle": {
+      "source": "../nestjs-core.md",
+      "match": {
+        "kind": "edge",
+        "origin": "injection",
+        "anyOf": [
+          "requires",
+          "aliases",
+          "forwardRef"
+        ]
+      },
+      "extract": [
+        "sourceRegistration",
+        "targetRegistration",
+        "deferred",
+        "contextId",
+        "resolutionEntry"
+      ],
+      "scope": "resolution",
+      "relations": [
+        "provider",
+        "injection"
+      ],
+      "candidateRefs": [
+        "NEST-CIRC-001",
+        "NEST-CIRC-002",
+        "NEST-CIRC-003",
+        "NEST-CIRC-004",
+        "NEST-CIRC-005",
+        "NEST-CIRC-006"
+      ],
+      "boundary": "A structural cycle is insufficient. Preserve resolution order and scope."
+    },
+    "providerLookup": {
+      "source": "../nestjs-core.md",
+      "match": {
+        "kind": "methodCall",
+        "origin": "NestApplicationContext or ModuleRef",
+        "anyOf": [
+          "get",
+          "resolve",
+          "create"
+        ]
+      },
+      "extract": [
+        "receiver",
+        "token",
+        "contextId",
+        "options"
+      ],
+      "scope": "application",
+      "relations": [
+        "provider",
+        "injection"
+      ],
+      "candidateRefs": [
+        "NEST-DI-002",
+        "NEST-DI-003",
+        "NEST-DI-004",
+        "NEST-DI-005"
+      ],
+      "boundary": "Include property injection, scope and non-static dependency trees."
+    },
+    "globalEnhancer": {
+      "source": "../nestjs-core.md",
+      "match": {
+        "kind": "providerToken",
+        "origin": "@nestjs/core",
+        "anyOf": [
+          "APP_GUARD",
+          "APP_PIPE",
+          "APP_INTERCEPTOR",
+          "APP_FILTER"
+        ]
+      },
+      "extract": [
+        "binding",
+        "scope",
+        "result"
+      ],
+      "scope": "module",
+      "relations": [
+        "provider",
+        "guard",
+        "pipe",
+        "interceptor",
+        "filter"
+      ],
+      "candidateRefs": [
+        "NEST-GLOBAL-001",
+        "NEST-GLOBAL-002",
+        "NEST-GLOBAL-003"
+      ],
+      "boundary": "Do not generalize guard rejection to warning-only filters."
+    },
+    "controller": {
+      "source": "../nestjs-controller-routing.md",
+      "match": {
+        "kind": "classDecorator",
+        "origin": "@nestjs/common",
+        "anyOf": [
+          "Controller"
+        ]
+      },
+      "extract": [
+        "symbol",
+        "path",
+        "host",
+        "version"
+      ],
+      "scope": "application",
+      "relations": [
+        "module",
+        "route"
+      ],
+      "candidateRefs": [
+        "NEST-CTRL-001",
+        "NEST-CTRL-002",
+        "NEST-CTRL-003"
+      ],
+      "boundary": "Also inspect registered controller entries without decorators. Unused library classes need intent evidence.",
+      "alsoMatch": {
+        "kind": "metadataEntry",
+        "origin": "module",
+        "anyOf": [
+          "controllers"
+        ]
+      }
+    },
+    "route": {
+      "source": "../nestjs-controller-routing.md",
+      "match": {
+        "kind": "methodDecorator",
+        "origin": "@nestjs/common",
+        "anyOf": [
+          "Get",
+          "Post",
+          "Put",
+          "Patch",
+          "Delete",
+          "Options",
+          "Head",
+          "All"
+        ]
+      },
+      "extract": [
+        "method",
+        "path",
+        "owner",
+        "host",
+        "version"
+      ],
+      "scope": "application",
+      "relations": [
+        "controller",
+        "versioning",
+        "httpAdapter"
+      ],
+      "candidateRefs": [
+        "NEST-ROUTE-001",
+        "NEST-ROUTE-002"
+      ],
+      "boundary": "Resolve controller and global prefixes, adapter, registration order and active conflict policy.",
+      "placement": {
+        "owner": "controller",
+        "requires": "registeredInActiveModule"
+      },
+      "derive": {
+        "effectivePath": [
+          "globalPrefix",
+          "effectiveUriVersion",
+          "moduleMount",
+          "controller.path",
+          "method.path"
+        ],
+        "context": [
+          "prefixExclusions",
+          "versioning",
+          "host",
+          "adapter",
+          "method",
+          "order"
+        ],
+        "strategy": "packProjection",
+        "versionPrecedence": [
+          "method",
+          "controller",
+          "configuredDefault"
+        ],
+        "expand": "pathAliasesAndUriVersions"
+      },
+      "constraintExamples": [
+        {
+          "ref": "NEST-ROUTE-001",
+          "classification": "duplicate",
+          "requires": {
+            "policy": "routeConflictPolicy.duplicate",
+            "equals": "error"
+          },
+          "report": [
+            "bothHandlers",
+            "effectiveRoutes"
+          ]
+        },
+        {
+          "ref": "NEST-ROUTE-002",
+          "classification": "shadow",
+          "requires": {
+            "policy": "routeConflictPolicy.shadow",
+            "equals": "error"
+          },
+          "report": [
+            "bothHandlers",
+            "effectiveRoutes"
+          ]
+        }
+      ]
+    },
+    "requestParameter": {
+      "source": "../nestjs-controller-routing.md",
+      "match": {
+        "kind": "parameterDecorator",
+        "origin": "@nestjs/common",
+        "anyOf": [
+          "Param",
+          "Query",
+          "Body",
+          "SignedCookies",
+          "Req"
+        ]
+      },
+      "extract": [
+        "key",
+        "index",
+        "pipes"
+      ],
+      "scope": "handler",
+      "relations": [
+        "route",
+        "pipe"
+      ],
+      "candidateRefs": [
+        "NEST-PARAM-001"
+      ],
+      "boundary": "Absent param is not a signed cookie error. Middleware may populate cookies."
+    },
+    "response": {
+      "source": "../nestjs-controller-routing.md",
+      "match": {
+        "kind": "parameterDecorator",
+        "origin": "@nestjs/common",
+        "anyOf": [
+          "Res",
+          "Response",
+          "Next"
+        ]
+      },
+      "extract": [
+        "passthrough",
+        "normalExits",
+        "delegatedEffects"
+      ],
+      "scope": "handler",
+      "relations": [
+        "route",
+        "interceptor"
+      ],
+      "candidateRefs": [
+        "NEST-RESP-001"
+      ],
+      "boundary": "Unknown helper effects leave completion unresolved."
+    },
+    "responseStream": {
+      "source": "../nestjs-controller-routing.md",
+      "match": {
+        "kind": "handlerEvidence",
+        "origin": "@nestjs/common or resolved stream",
+        "anyOf": [
+          "Sse",
+          "streamingBody"
+        ]
+      },
+      "extract": [
+        "returnValue",
+        "streamState",
+        "effects"
+      ],
+      "scope": "handler",
+      "relations": [
+        "route"
+      ],
+      "candidateRefs": [
+        "NEST-RESP-002",
+        "NEST-RESP-003"
+      ],
+      "boundary": "Await SSE setup and distinguish locked from disturbed and errored streams."
+    },
+    "versioning": {
+      "source": "../nestjs-controller-routing.md",
+      "match": {
+        "kind": "methodCall",
+        "origin": "NestApplication",
+        "anyOf": [
+          "enableVersioning"
+        ]
+      },
+      "extract": [
+        "strategy",
+        "key",
+        "extractor",
+        "defaultVersion"
+      ],
+      "scope": "application",
+      "relations": [
+        "route"
+      ],
+      "candidateRefs": [
+        "NEST-VER-001",
+        "NEST-VER-002"
+      ],
+      "boundary": "Resolve header convention and preference order first."
+    },
+    "middleware": {
+      "source": "../nestjs-middleware.md",
+      "match": {
+        "kind": "callChain",
+        "origin": "MiddlewareConsumer",
+        "anyOf": [
+          "apply",
+          "exclude",
+          "forRoutes"
+        ]
+      },
+      "extract": [
+        "items",
+        "exclusions",
+        "targets",
+        "order"
+      ],
+      "scope": "module",
+      "relations": [
+        "module",
+        "route"
+      ],
+      "candidateRefs": [
+        "NEST-MW-001",
+        "NEST-MW-002",
+        "NEST-MW-003"
+      ],
+      "boundary": "Preserve functional middleware, filtering and response delegation.",
+      "declarationHints": {
+        "implements": [
+          "NestMiddleware"
+        ],
+        "origin": "@nestjs/common"
+      }
+    },
+    "guard": {
+      "source": "../nestjs-guards.md",
+      "match": {
+        "kind": "binding",
+        "origin": "@nestjs/common or NestApplication",
+        "anyOf": [
+          "UseGuards",
+          "useGlobalGuards"
+        ]
+      },
+      "extract": [
+        "target",
+        "arguments",
+        "bindingKind"
+      ],
+      "scope": "registration",
+      "relations": [
+        "globalEnhancer"
+      ],
+      "candidateRefs": [
+        "NEST-GUARD-001",
+        "NEST-GUARD-002"
+      ],
+      "boundary": "Decorator function acceptance differs from direct registration.",
+      "declarationHints": {
+        "implements": [
+          "CanActivate"
+        ],
+        "origin": "@nestjs/common"
+      },
+      "predicates": {
+        "namedDecoratorArgument": {
+          "anyOf": [
+            "function",
+            {
+              "callableMember": "canActivate"
+            }
+          ]
+        },
+        "nonNullDirectGlobalArgument": {
+          "callableMember": "canActivate",
+          "receiver": "suppliedValue"
+        }
+      }
+    },
+    "pipe": {
+      "source": "../nestjs-pipes.md",
+      "match": {
+        "kind": "binding",
+        "origin": "@nestjs/common or NestApplication",
+        "anyOf": [
+          "UsePipes",
+          "useGlobalPipes"
+        ]
+      },
+      "extract": [
+        "target",
+        "arguments",
+        "bindingKind"
+      ],
+      "scope": "registration",
+      "relations": [
+        "globalEnhancer",
+        "requestParameter"
+      ],
+      "candidateRefs": [
+        "NEST-PIPE-001",
+        "NEST-PIPE-002"
+      ],
+      "boundary": "Preserve inherited callable transform methods.",
+      "declarationHints": {
+        "implements": [
+          "PipeTransform"
+        ],
+        "origin": "@nestjs/common"
+      },
+      "predicates": {
+        "namedDecoratorArgument": {
+          "anyOf": [
+            "function",
+            {
+              "callableMember": "transform"
+            }
+          ]
+        },
+        "nonNullDirectGlobalArgument": {
+          "callableMember": "transform",
+          "receiver": "suppliedValue"
+        }
+      }
+    },
+    "interceptor": {
+      "source": "../nestjs-interceptors.md",
+      "match": {
+        "kind": "binding",
+        "origin": "@nestjs/common or NestApplication",
+        "anyOf": [
+          "UseInterceptors",
+          "useGlobalInterceptors"
+        ]
+      },
+      "extract": [
+        "target",
+        "arguments",
+        "bindingKind"
+      ],
+      "scope": "registration",
+      "relations": [
+        "globalEnhancer"
+      ],
+      "candidateRefs": [
+        "NEST-INT-001",
+        "NEST-INT-002"
+      ],
+      "boundary": "A rejecting stream is not an invalid registration.",
+      "declarationHints": {
+        "implements": [
+          "NestInterceptor"
+        ],
+        "origin": "@nestjs/common"
+      },
+      "predicates": {
+        "namedDecoratorArgument": {
+          "anyOf": [
+            "function",
+            {
+              "callableMember": "intercept"
+            }
+          ]
+        },
+        "nonNullDirectGlobalArgument": {
+          "callableMember": "intercept",
+          "receiver": "suppliedValue"
+        }
+      }
+    },
+    "filter": {
+      "source": "../nestjs-filters.md",
+      "match": {
+        "kind": "binding",
+        "origin": "@nestjs/common",
+        "anyOf": [
+          "Catch",
+          "UseFilters"
+        ]
+      },
+      "extract": [
+        "target",
+        "arguments",
+        "exceptionTypes"
+      ],
+      "scope": "registration",
+      "relations": [
+        "globalEnhancer"
+      ],
+      "candidateRefs": [
+        "NEST-FILTER-001"
+      ],
+      "boundary": "Apply argument validation to UseFilters only. Empty Catch can match all exceptions.",
+      "declarationHints": {
+        "implements": [
+          "ExceptionFilter"
+        ],
+        "origin": "@nestjs/common"
+      },
+      "predicates": {
+        "namedDecoratorArgument": {
+          "anyOf": [
+            "function",
+            {
+              "callableMember": "catch"
+            }
+          ]
+        },
+        "appliesTo": "UseFilters"
+      }
+    },
+    "executionContext": {
+      "source": "../nestjs-execution-context.md",
+      "match": {
+        "kind": "methodCall",
+        "origin": "ExecutionContext",
+        "anyOf": [
+          "switchToHttp",
+          "switchToRpc",
+          "switchToWs",
+          "getHandler",
+          "getClass"
+        ]
+      },
+      "extract": [
+        "transport",
+        "target",
+        "argumentView"
+      ],
+      "scope": "handler",
+      "relations": [
+        "route"
+      ],
+      "boundary": "Argument roles vary by transport."
+    },
+    "authorizationMetadata": {
+      "source": "../nestjs-execution-context.md",
+      "match": {
+        "kind": "binding",
+        "origin": "@nestjs/common or @nestjs/core",
+        "anyOf": [
+          "SetMetadata",
+          "Reflector.createDecorator",
+          "getAllAndOverride",
+          "getAllAndMerge"
+        ]
+      },
+      "extract": [
+        "key",
+        "target",
+        "order",
+        "value"
+      ],
+      "scope": "handler",
+      "relations": [
+        "executionContext",
+        "guard"
+      ],
+      "boundary": "Override and merge have distinct semantics."
+    },
+    "asyncContext": {
+      "source": "../nestjs-async-context.md",
+      "match": {
+        "kind": "methodCall",
+        "origin": "node:async_hooks AsyncLocalStorage",
+        "anyOf": [
+          "run",
+          "getStore"
+        ]
+      },
+      "extract": [
+        "storeIdentity",
+        "callback",
+        "boundary"
+      ],
+      "scope": "request",
+      "relations": [
+        "guard",
+        "interceptor"
+      ],
+      "boundary": "Lazy execution can change the active store."
+    },
+    "lifecycle": {
+      "source": "../nestjs-lifecycle.md",
+      "match": {
+        "kind": "method",
+        "origin": "registered application participant",
+        "anyOf": [
+          "onModuleInit",
+          "onApplicationBootstrap",
+          "onModuleDestroy",
+          "beforeApplicationShutdown",
+          "onApplicationShutdown"
+        ]
+      },
+      "extract": [
+        "owner",
+        "scope",
+        "phase"
+      ],
+      "scope": "application",
+      "relations": [
+        "provider"
+      ],
+      "boundary": "Request-scoped classes have different lifecycle behavior."
+    },
+    "discovery": {
+      "source": "../nestjs-discovery.md",
+      "match": {
+        "kind": "methodCall",
+        "origin": "DiscoveryService",
+        "anyOf": [
+          "getProviders",
+          "getControllers"
+        ]
+      },
+      "extract": [
+        "target",
+        "metadataKey",
+        "wrappers"
+      ],
+      "scope": "application",
+      "relations": [
+        "module"
+      ],
+      "boundary": "Compare decorator keys by identity."
+    },
+    "lazyModule": {
+      "source": "../nestjs-lazy-loading.md",
+      "match": {
+        "kind": "methodCall",
+        "origin": "LazyModuleLoader",
+        "anyOf": [
+          "load"
+        ]
+      },
+      "extract": [
+        "loader",
+        "moduleRef"
+      ],
+      "scope": "application",
+      "relations": [
+        "module"
+      ],
+      "boundary": "Concurrent or repeated loads can reuse state."
+    },
+    "applicationContext": {
+      "source": "../nestjs-standalone.md",
+      "match": {
+        "kind": "methodCall",
+        "origin": "@nestjs/core NestFactory",
+        "anyOf": [
+          "createApplicationContext"
+        ]
+      },
+      "extract": [
+        "root",
+        "options"
+      ],
+      "scope": "consumer",
+      "relations": [
+        "module"
+      ],
+      "boundary": "Do not require an HTTP controller."
+    },
+    "testingModule": {
+      "source": "../nestjs-testing.md",
+      "match": {
+        "kind": "callChain",
+        "origin": "@nestjs/testing Test",
+        "anyOf": [
+          "createTestingModule",
+          "overrideProvider",
+          "overrideModule",
+          "compile"
+        ]
+      },
+      "extract": [
+        "root",
+        "overrides",
+        "order"
+      ],
+      "scope": "testCompilation",
+      "relations": [
+        "providerLookup",
+        "module"
+      ],
+      "candidateRefs": [
+        "NEST-TEST-001"
+      ],
+      "boundary": "Use effective test registrations. Reuse scoped lookup findings."
+    },
+    "logging": {
+      "source": "../nestjs-logging.md",
+      "match": {
+        "kind": "binding",
+        "origin": "@nestjs/common or NestApplication",
+        "anyOf": [
+          "Logger",
+          "ConsoleLogger",
+          "useLogger"
+        ]
+      },
+      "extract": [
+        "implementation",
+        "options"
+      ],
+      "scope": "application",
+      "boundary": "Hold override rejection pending evidence."
+    },
+    "runtimeCompatibility": {
+      "source": "../nestjs-migration.md",
+      "match": {
+        "kind": "manifest",
+        "origin": "workspace",
+        "anyOf": [
+          "@nestjs/core",
+          "@nestjs/cli"
+        ]
+      },
+      "extract": [
+        "resolvedVersion",
+        "nodeVersion",
+        "moduleKind"
+      ],
+      "scope": "consumer",
+      "relations": [
+        "applicationContext"
+      ],
+      "boundary": "CLI and application constraints differ."
+    },
+    "httpAdapter": {
+      "source": "../nestjs-http-adapters.md",
+      "match": {
+        "kind": "methodCall",
+        "origin": "NestFactory or NestApplication",
+        "anyOf": [
+          "create",
+          "enableCsrfProtection",
+          "useSecurityHeaders",
+          "init",
+          "listen"
+        ]
+      },
+      "extract": [
+        "adapter",
+        "application",
+        "feature",
+        "optionsShape",
+        "order"
+      ],
+      "scope": "application",
+      "relations": [
+        "lifecycle"
+      ],
+      "candidateRefs": [
+        "NEST-HTTP-001",
+        "NEST-HTTP-002",
+        "NEST-HTTP-003",
+        "NEST-HTTP-004"
+      ],
+      "boundary": "Track successful activations. Never retain signing material."
+    },
+    "validation": {
+      "source": "../nestjs-validation.md",
+      "match": {
+        "kind": "construction",
+        "origin": "@nestjs/common",
+        "anyOf": [
+          "ValidationPipe"
+        ]
+      },
+      "extract": [
+        "options",
+        "metatype",
+        "parameterKind"
+      ],
+      "scope": "registration",
+      "relations": [
+        "pipe"
+      ],
+      "boundary": "Custom parameters and built-in metatypes differ."
+    },
+    "serialization": {
+      "source": "../nestjs-serialization.md",
+      "match": {
+        "kind": "binding",
+        "origin": "@nestjs/common",
+        "anyOf": [
+          "ClassSerializerInterceptor",
+          "SerializeOptions"
+        ]
+      },
+      "extract": [
+        "options",
+        "returnShape"
+      ],
+      "scope": "handler",
+      "relations": [
+        "interceptor"
+      ],
+      "boundary": "Plain return objects can be valid."
+    },
+    "multipart": {
+      "source": "../nestjs-uploads.md",
+      "match": {
+        "kind": "registration",
+        "origin": "Fastify adapter",
+        "anyOf": [
+          "multipart"
+        ]
+      },
+      "extract": [
+        "adapter",
+        "pluginAvailability",
+        "registrationMode"
+      ],
+      "scope": "application",
+      "relations": [
+        "httpAdapter"
+      ],
+      "candidateRefs": [
+        "NEST-UPLOAD-001"
+      ],
+      "boundary": "Hold pending registration evidence and matching negative fixture."
+    },
+    "gateway": {
+      "source": "../nestjs-websockets.md",
+      "match": {
+        "kind": "classDecorator",
+        "origin": "@nestjs/websockets",
+        "anyOf": [
+          "WebSocketGateway"
+        ]
+      },
+      "extract": [
+        "symbol",
+        "port",
+        "options"
+      ],
+      "scope": "application",
+      "relations": [
+        "provider"
+      ],
+      "candidateRefs": [
+        "NEST-WS-001",
+        "NEST-WS-002"
+      ],
+      "boundary": "Resolve overload and registration. Zero is valid."
+    },
+    "messageHandler": {
+      "source": "../nestjs-microservices.md",
+      "match": {
+        "kind": "methodDecorator",
+        "origin": "@nestjs/microservices",
+        "anyOf": [
+          "MessagePattern",
+          "EventPattern"
+        ]
+      },
+      "extract": [
+        "owner",
+        "pattern",
+        "transport"
+      ],
+      "scope": "application",
+      "relations": [
+        "controller"
+      ],
+      "candidateRefs": [
+        "NEST-MS-001"
+      ],
+      "boundary": "MessagePattern discovery requires controller context. Preserve other transports."
+    },
+    "rpcFilter": {
+      "source": "../nestjs-microservices.md",
+      "match": {
+        "kind": "method",
+        "origin": "RPC exception filter",
+        "anyOf": [
+          "catch"
+        ]
+      },
+      "extract": [
+        "returnValue",
+        "transport"
+      ],
+      "scope": "handler",
+      "relations": [
+        "filter"
+      ],
+      "candidateRefs": [
+        "NEST-MS-002"
+      ],
+      "boundary": "Async fallback requires verification."
+    },
+    "kafka": {
+      "source": "../nestjs-transports.md",
+      "match": {
+        "kind": "methodCall",
+        "origin": "ClientKafka",
+        "anyOf": [
+          "send",
+          "emit",
+          "subscribeToResponseOf"
+        ]
+      },
+      "extract": [
+        "client",
+        "topic",
+        "operation"
+      ],
+      "scope": "application",
+      "relations": [
+        "messageHandler"
+      ],
+      "candidateRefs": [
+        "NEST-KAFKA-001"
+      ],
+      "boundary": "Event emission does not need a reply subscription."
+    },
+    "grpc": {
+      "source": "../nestjs-transports.md",
+      "match": {
+        "kind": "binding",
+        "origin": "@nestjs/microservices",
+        "anyOf": [
+          "Transport.GRPC",
+          "GrpcMethod",
+          "GrpcStreamMethod"
+        ]
+      },
+      "extract": [
+        "descriptor",
+        "package",
+        "streamKind",
+        "returnValue"
+      ],
+      "scope": "application",
+      "relations": [
+        "messageHandler"
+      ],
+      "candidateRefs": [
+        "NEST-GRPC-001",
+        "NEST-GRPC-002"
+      ],
+      "boundary": "Unknown loaders are unresolved. Preserve unary calls."
+    }
+  },
+  "projections": {
+    "tokenIdentity": {
+      "source": "../nestjs-injection-tracing.md",
+      "input": "expression",
+      "operation": "resolveExpression",
+      "request": "identity",
+      "preserve": [
+        "runtimeBinding",
+        "moduleInstance",
+        "invocationIdentity",
+        "guardedAlternatives"
+      ],
+      "specialCases": [
+        {
+          "match": {
+            "origin": "@nestjs/common",
+            "export": "forwardRef"
+          },
+          "trace": "callbackReturn",
+          "preserve": "deferredEdge"
+        }
+      ],
+      "compare": "sameIdentityOnFeasiblePaths",
+      "onRevisit": "retainCyclePath",
+      "onUnresolved": "retainSourceAndReason",
+      "retain": [
+        "definition",
+        "callSites",
+        "argumentBindings",
+        "returnSites",
+        "identityEvidence"
+      ]
+    }
+  }
+}

@@ -1,0 +1,214 @@
+[
+  {
+    "feature": "nestjs.injection",
+    "input": {
+      "owner": "UsersModule:UsersService",
+      "parameter": "@Inject('USERS_SERVICE') private readonly service: UsersService",
+      "provider": "{ provide: 'USERS_SERVICE', useExisting: UsersService }"
+    },
+    "expected": {
+      "token": "USERS_SERVICE",
+      "declaredType": "UsersService",
+      "path": ["UsersModule:UsersService", "UsersModule:'USERS_SERVICE'", "UsersModule:UsersService"],
+      "next": "Inspect effective wait edges and resolution context for a cycle. Do not classify this as a direct self-injection by spelling."
+    }
+  },
+  {
+    "feature": "nestjs.injection",
+    "input": {
+      "owner": "UsersModule:UsersService",
+      "parameter": "@Inject('USERS_SERVICE') private readonly service: UsersService",
+      "provider": "{ provide: 'USERS_SERVICE', useValue: compatibleStub }"
+    },
+    "expected": {"directSelfReference": false, "reason": "The selected registration supplies an independent value."}
+  },
+  {
+    "feature": "nestjs.injection",
+    "input": {
+      "parameter": "@Inject(getServiceToken()) service: UsersService",
+      "imports": "import { serviceKey as getServiceToken } from './tokens'",
+      "tokens": "export const USERS = 'USERS_SERVICE'; export const serviceKey = () => USERS;",
+      "provider": "{ provide: USERS, useClass: UsersService }",
+      "owner": "UsersController",
+      "visibility": "local"
+    },
+    "expected": {
+      "requestedToken": "USERS_SERVICE",
+      "registeredToken": "USERS_SERVICE",
+      "implementation": "UsersService",
+      "trace": [
+        "getServiceToken()",
+        "serviceKey",
+        "USERS",
+        "'USERS_SERVICE'"
+      ]
+    }
+  },
+  {
+    "feature": "nestjs.injection",
+    "input": {
+      "parameter": "@Inject(getServiceToken) service: UsersService",
+      "helper": "const getServiceToken = () => 'USERS_SERVICE'",
+      "provider": "{ provide: 'USERS_SERVICE', useClass: UsersService }"
+    },
+    "expected": {
+      "sameKey": false,
+      "reason": "The function reference is a token distinct from its return value."
+    }
+  },
+  {
+    "feature": "nestjs.injection",
+    "input": {
+      "parameter": "@Inject(key()) service: UsersService",
+      "helper": "const key = () => Symbol('users')",
+      "provider": "{ provide: key(), useClass: UsersService }"
+    },
+    "expected": {
+      "sameKey": false,
+      "reason": "Each call allocates a distinct symbol."
+    }
+  },
+  {
+    "feature": "nestjs.injection",
+    "input": {
+      "parameter": "@Inject(key()) service: UsersService",
+      "helper": "const USERS = Symbol('users'); const key = () => USERS",
+      "provider": "{ provide: key(), useClass: UsersService }"
+    },
+    "expected": {
+      "sameKey": true,
+      "reason": "Both calls return the same symbol from one module instance."
+    }
+  },
+  {
+    "feature": "nestjs.injection",
+    "input": {
+      "parameter": "@Inject(key()) service: UsersService",
+      "helper": "const key = () => runtimeFlag ? 'A' : 'B'",
+      "visibleTokens": [
+        "A"
+      ],
+      "runtimeFlag": "unresolved"
+    },
+    "expected": {
+      "status": "indeterminate",
+      "alternatives": [
+        "A",
+        "B"
+      ],
+      "reason": "One branch matches. The other does not. The runtime condition is unresolved."
+    }
+  },
+  {
+    "feature": "nestjs.injection",
+    "input": {"token": "USERS_SERVICE", "localRegistrations": ["A:'USERS_SERVICE'", "B:'USERS_SERVICE'"], "ownerModule": "B", "visibility": "localOnly"},
+    "expected": {"directTargetRegistration": "B:'USERS_SERVICE'"}
+  },
+  {
+    "feature": "nestjs.route",
+    "input": {"globalPrefix": "api", "effectiveUriVersion": "v2", "moduleMount": "admin", "controller": "@Controller('users')", "method": "@Get(':id')", "registered": true, "excluded": false},
+    "expected": {"method": "GET", "path": "/api/v2/admin/users/:id"}
+  },
+  {
+    "feature": "nestjs.controller",
+    "input": {"file": "users.ts", "decorator": "@Controller('users')", "registered": true},
+    "expected": {"classification": "controller", "filenameViolation": false}
+  },
+  {
+    "feature": "nestjs.controller",
+    "input": {"file": "users.controller.ts", "decorators": [], "registration": "absent", "effectiveMetadata": "absent"},
+    "expected": {"controllerProven": false, "reason": "Suffix alone is a hint."}
+  },
+  {
+    "feature": "nextjs.page",
+    "input": {"before": ["app/items/page.tsx"], "added": "app/items/route.ts", "active": true, "sameApp": true},
+    "expected": {"newCandidate": "NEXT-APP-001", "locations": ["app/items/page.tsx", "app/items/route.ts"]}
+  },
+  {
+    "feature": "nextjs.page",
+    "input": {"files": ["a/app/items/page.tsx", "b/app/items/route.ts"], "appRoots": ["a", "b"]},
+    "expected": {"conflict": false}
+  },
+  {
+    "feature": "nextjs.page",
+    "input": {"files": ["app/items/page.tsx", "app/items/route.ts"], "extensions": "unresolved"},
+    "expected": {"status": "indeterminate", "reason": "Activation is not proven."}
+  },
+  {
+    "feature": "nestjs.guard",
+    "input": {"value": "GuardClass", "canActivate": "instanceOnly", "staticSide": "knownClosed", "target": "named"},
+    "expected": {"UseGuards": "passes argument check", "useGlobalGuards": "NEST-GUARD-002"}
+  },
+  {
+    "feature": "nestjs.injection",
+    "input": {
+      "helper": "const makeKey = (name = 'USERS') => { const suffix = 'SERVICE'; return `${name}_${suffix}`; }",
+      "parameter": "@Inject(makeKey()) users: UsersService",
+      "provider": "{ provide: 'USERS_SERVICE', useClass: UsersService }"
+    },
+    "expected": {"requestedToken": "USERS_SERVICE", "sameKey": true}
+  },
+  {
+    "feature": "nestjs.injection",
+    "input": {
+      "helper": "const key = flag ? 'A' : 'B'",
+      "context": "One initialized binding, stable but unknown boolean flag",
+      "parameter": "@Inject(key) users: UsersService",
+      "provider": "{ provide: key, useClass: UsersService }"
+    },
+    "expected": {"alternatives": ["A", "B"], "sameKey": true, "pairs": [["A", "A"], ["B", "B"]]}
+  },
+  {
+    "feature": "nestjs.injection",
+    "input": {
+      "context": "Both expressions read the same immutable but unknown boolean flag",
+      "parameter": "@Inject(flag ? 'A' : 'B') users: UsersService",
+      "provider": "{ provide: flag ? 'B' : 'A', useClass: UsersService }"
+    },
+    "expected": {"sameKey": false, "pairs": [["A", "B"], ["B", "A"]], "reason": "The compared registration cannot match. Search for other visible registrations."}
+  },
+  {
+    "feature": "nestjs.injection",
+    "input": {
+      "context": "Two independent unknown boolean inputs",
+      "parameter": "@Inject(first ? 'A' : 'B') users: UsersService",
+      "provider": "{ provide: second ? 'A' : 'B', useClass: UsersService }"
+    },
+    "expected": {"status": "indeterminate", "pairs": [["A", "A"], ["A", "B"], ["B", "A"], ["B", "B"]]}
+  },
+  {
+    "feature": "nestjs.injection",
+    "input": {
+      "context": "Unshadowed built-in in one symbol registry",
+      "parameter": "@Inject(Symbol.for('users')) users: UsersService",
+      "provider": "{ provide: Symbol.for('users'), useClass: UsersService }"
+    },
+    "expected": {"sameKey": true}
+  },
+  {
+    "feature": "nextjs.fetch",
+    "input": {
+      "origin": "framework fetch",
+      "options": "{ ...opts, cache: 'no-store', next: { revalidate: 60 } }",
+      "opts": "unknown plain data record with no relevant effects"
+    },
+    "expected": {"cache": "no-store", "revalidate": 60, "candidate": "NEXT-FETCH-001"}
+  },
+  {
+    "feature": "nextjs.fetch",
+    "input": {
+      "origin": "framework fetch",
+      "options": "{ cache: 'no-store', next: { revalidate: 60 }, ...opts }",
+      "opts": "unknown plain data record with no relevant effects"
+    },
+    "expected": {"status": "indeterminate", "reason": "The final spread may overwrite either field."}
+  },
+  {
+    "feature": "nextjs.fetch",
+    "input": {
+      "origin": "framework fetch",
+      "options": "{ cache: 'no-store', next: { revalidate: 60 }, ...{ next: { tags: ['users'] } } }"
+    },
+    "expected": {"cache": "no-store", "revalidatePresent": false, "conflict": false}
+  }
+]

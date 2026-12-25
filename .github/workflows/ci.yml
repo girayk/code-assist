@@ -1,0 +1,254 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build, test, and package
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code-assist
+        uses: actions/checkout@v7
+
+      - name: Checkout code-assist-packs
+        uses: actions/checkout@v7
+        with:
+          repository: girayk/code-assist-packs
+          path: packs
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies (no lifecycle scripts)
+        run: npm ci --ignore-scripts
+
+      - name: Build engine and CLI
+        run: npm run build
+
+      - name: Enforce CLI bundle stays lightweight (no TypeScript)
+        run: |
+          CLI_BYTES=$(wc -c < plugins/claude/dist/cli.cjs)
+          ENGINE_BYTES=$(wc -c < plugins/claude/dist/engine.cjs)
+          echo "cli.cjs=${CLI_BYTES} bytes, engine.cjs=${ENGINE_BYTES} bytes"
+          if [ "$CLI_BYTES" -ge 1572864 ]; then
+            echo "::error::cli.cjs is ${CLI_BYTES} bytes (>= 1.5 MB). Keep TypeScript/engine imports inside engine.ts."
+            exit 1
+          fi
+          npx esbuild src/cli.ts --bundle --platform=node --target=node22 --external:./engine.cjs --metafile=.build/cli-meta.json --outfile=.build/cli-check.cjs
+          node -e '
+            const m = require("./.build/cli-meta.json");
+            const bad = Object.keys(m.inputs).filter((k) => k.includes("node_modules/typescript/") || k === "src/engine.ts" || k === "src/dts.ts" || k === "src/composition.ts" || k === "src/extra-checks.ts");
+            if (bad.length) {
+              console.error("Forbidden import in cli.cjs:", bad);
+              process.exit(1);
+            }
+          '
+          echo "CLI_BYTES=$CLI_BYTES" >> "$GITHUB_ENV"
+          echo "ENGINE_BYTES=$ENGINE_BYTES" >> "$GITHUB_ENV"
+
+      - name: Run full standard test suite
+        run: node --test tests/*.test.cjs
+
+      - name: Build pack index
+        run: node scripts/build-index.cjs
+
+      - name: Validate packs schema and unique rule IDs
+        run: |
+          node -e '
+            const { loadPacks, rules } = require("./.build/pack");
+            const ps = loadPacks("packs");
+            const ids = ps.flatMap((p) => rules(p).map((r) => r.id));
+            const seen = new Set();
+            const dupes = [];
+            for (const id of ids) {
+              if (seen.has(id)) dupes.push(id);
+              seen.add(id);
+            }
+            console.log(`Validated ${ps.length} packs, ${ids.length} rules (${seen.size} unique).`);
+            if (dupes.length) {
+              console.error("Duplicate rule IDs:", dupes);
+              process.exit(1);
+            }
+          '
+
+      - name: Package Claude Code plugin archive
+        run: node scripts/archive.cjs
+
+      - name: Upload plugin archive for main branch distribution
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-assist-claude-zip
+          path: .build/code-assist.zip
+          retention-days: 1
+
+      - name: Smoke-test CLI self-check (disabled by default)
+        run: |
+          OUT=$(node plugins/claude/dist/cli.cjs check)
+          echo "$OUT"
+          node -e 'const d = JSON.parse(process.argv[1]); if (d.enabled !== false) process.exit(1);' "$OUT"
+
+      - name: Write job summary
+        if: always()
+        run: |
+          {
+            echo "### Build & Test Summary"
+            echo "| Artifact | Size |"
+            echo "| --- | --- |"
+            echo "| \`plugins/claude/dist/cli.cjs\` | ${CLI_BYTES:-unknown} bytes |"
+            echo "| \`plugins/claude/dist/engine.cjs\` | ${ENGINE_BYTES:-unknown} bytes |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  code-review-gates:
+    name: Automated review gates
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code-assist
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Verify src/ stays framework- and ORM-agnostic
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const forbidden = /\b(nestjs|nextjs|mikro-orm|mikroorm|typeorm|prisma|drizzle|sequelize|mongoose|bullmq|tanstack|sveltekit|knex|pg-boss)\b/i;
+            const bad = [];
+            for (const file of fs.readdirSync("src").filter((f) => f.endsWith(".ts")).sort()) {
+              const lines = fs.readFileSync(path.join("src", file), "utf8").split("\n");
+              lines.forEach((line, i) => {
+                const stripped = line.replace(/\/\/.*$/, "");
+                if (forbidden.test(stripped)) bad.push(`src/${file}:${i + 1}: ${line.trim()}`);
+              });
+            }
+            if (bad.length) {
+              console.error("Hardcoded framework/ORM name in src/:\n" + bad.join("\n"));
+              process.exit(1);
+            }
+            console.log("src/ is clean of framework/ORM names.");
+          '
+
+      - name: Check for private paths, secrets, and tracked .env files
+        run: |
+          set -euo pipefail
+          if git ls-files | grep -iE '(^|/)\.env($|\.)'; then
+            echo "::error::Tracked .env file detected."
+            exit 1
+          fi
+          if git ls-files | grep -E '^plugins/[^/]+/(dist|packs)/'; then
+            echo "::error::Generated plugin dist/ or packs/ file is tracked."
+            exit 1
+          fi
+          if git grep -nE '(/Users/[a-zA-Z0-9._-]+/|C:\\\\Users\\\\|BEGIN [A-Z ]*PRIVATE KEY|ghp_[A-Za-z0-9]{20,}|sk_live_[A-Za-z0-9]{10,})' -- ':(exclude)package-lock.json' ':(exclude).github/workflows/ci.yml'; then
+            echo "::error::Local path or secret pattern detected in tracked files."
+            exit 1
+          fi
+          echo "No private paths, secrets, or generated artifacts tracked."
+
+      - name: Validate plugin manifest and hooks JSON
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const manifest = JSON.parse(fs.readFileSync("plugins/claude/.claude-plugin/plugin.json", "utf8"));
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            for (const key of ["name", "version", "description", "license"]) {
+              if (!manifest[key] || typeof manifest[key] !== "string") {
+                throw new Error("Missing plugin.json field: " + key);
+              }
+            }
+            if (manifest.defaultEnabled !== false) {
+              throw new Error("plugin.json defaultEnabled must be false (opt-in)");
+            }
+            if (manifest.version !== pkg.version) {
+              throw new Error(`Version mismatch: package.json (${pkg.version}) != plugin.json (${manifest.version})`);
+            }
+            const market = JSON.parse(fs.readFileSync(".claude-plugin/marketplace.json", "utf8"));
+            const marketPlugin = market.plugins?.find((p) => p.name === manifest.name);
+            if (!marketPlugin || marketPlugin.version !== pkg.version) {
+              throw new Error(`Marketplace version mismatch for ${manifest.name}`);
+            }
+            JSON.parse(fs.readFileSync("plugins/claude/hooks/hooks.json", "utf8"));
+            console.log("Plugin manifest, marketplace, and hooks JSON are valid.");
+          '
+
+      - name: Check core docs for broken relative links
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const files = [
+              "README.md",
+              "ROADMAP.md",
+              "CHANGELOG.md",
+              "CONTRIBUTING.md",
+              "engine.md",
+              "AGENTS.md",
+              "docs/README.md",
+              "docs/DESIGN.md",
+              "docs/AGENT-CONTINUITY.md",
+              "plugins/claude/README.md",
+              ...fs.readdirSync("docs/specs").filter((f) => f.endsWith(".md")).map((f) => "docs/specs/" + f),
+            ].filter((f) => fs.existsSync(f));
+            const linkRe = /\[[^\]]*\]\(([^)]+)\)/g;
+            const broken = [];
+            for (const file of files) {
+              const text = fs.readFileSync(file, "utf8");
+              for (const m of text.matchAll(linkRe)) {
+                const raw = m[1].trim();
+                if (/^(https?:|mailto:|#)/.test(raw)) continue;
+                const target = raw.split("#")[0];
+                if (!target || target === "packs" || target.startsWith("packs/")) continue;
+                const resolved = path.resolve(path.dirname(file), target);
+                if (!fs.existsSync(resolved)) broken.push(`${file} -> ${raw}`);
+              }
+            }
+            if (broken.length) {
+              console.error("Broken relative doc links:\n" + broken.join("\n"));
+              process.exit(1);
+            }
+            console.log(`Checked ${files.length} documentation files; zero broken links.`);
+          '
+
+  publish-claude-plugin:
+    name: Publish built plugin-claude branch
+    needs: [build-and-test, code-review-gates]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download packaged Claude plugin archive
+        uses: actions/download-artifact@v4
+        with:
+          name: code-assist-claude-zip
+          path: .build
+
+      - name: Publish orphan plugin-claude branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          STAGE=$(mktemp -d)
+          mkdir -p "$STAGE/plugins/claude"
+          unzip -q .build/code-assist.zip -d "$STAGE/plugins/claude"
+          cd "$STAGE"
+          git init -q -b plugin-claude
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Build plugins/claude from ${GITHUB_SHA::7}"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" plugin-claude:refs/heads/plugin-claude

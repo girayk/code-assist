@@ -1,0 +1,123 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "--max-old-space-size=8192",
+              "${CLAUDE_PLUGIN_ROOT}/dist/cli.cjs",
+              "hook"
+            ],
+            "timeout": 300
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "--max-old-space-size=8192",
+              "${CLAUDE_PLUGIN_ROOT}/dist/cli.cjs",
+              "hook"
+            ],
+            "timeout": 300
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "--max-old-space-size=8192",
+              "${CLAUDE_PLUGIN_ROOT}/dist/cli.cjs",
+              "hook"
+            ],
+            "timeout": 300,
+            "onFailure": "block"
+          }
+        ],
+        "matcher": "Write|Edit|Bash|PowerShell|NotebookEdit"
+      }
+    ],
+    "PreSkillShellCommand": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "--max-old-space-size=8192",
+              "${CLAUDE_PLUGIN_ROOT}/dist/cli.cjs",
+              "hook"
+            ],
+            "timeout": 300,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "--max-old-space-size=8192",
+              "${CLAUDE_PLUGIN_ROOT}/dist/cli.cjs",
+              "hook"
+            ],
+            "timeout": 300
+          }
+        ],
+        "matcher": "Read|Write|Edit|Bash|PowerShell"
+      }
+    ],
+    "TaskCompleted": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "--max-old-space-size=8192",
+              "${CLAUDE_PLUGIN_ROOT}/dist/cli.cjs",
+              "hook"
+            ],
+            "timeout": 300
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "--max-old-space-size=8192",
+              "${CLAUDE_PLUGIN_ROOT}/dist/cli.cjs",
+              "hook"
+            ],
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  },
+  "modules": [
+    "./panel.tsx"
+  ]
+}

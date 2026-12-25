@@ -1,0 +1,963 @@
+{
+  "name": "nextjs",
+  "type": "framework",
+  "status": "research",
+  "snapshot": {
+    "next": "16.5.2"
+  },
+  "features": {
+    "workspace": {
+      "source": "../nextjs-monorepo.md",
+      "match": {
+        "kind": "manifest",
+        "origin": "workspace",
+        "anyOf": [
+          "next"
+        ]
+      },
+      "extract": [
+        "appRoot",
+        "tracingRoot",
+        "bundlerRoot",
+        "installedVersion"
+      ],
+      "scope": "consumer",
+      "boundary": "Shared packages are not automatically route roots."
+    },
+    "configuration": {
+      "source": "../nextjs-configuration.md",
+      "match": {
+        "kind": "file",
+        "origin": "application root",
+        "anyOf": [
+          "next.config.*"
+        ]
+      },
+      "extract": [
+        "extensions",
+        "output",
+        "cacheComponents",
+        "overrides"
+      ],
+      "scope": "application",
+      "relations": [
+        "workspace"
+      ],
+      "boundary": "Do not execute configuration functions."
+    },
+    "appSegment": {
+      "source": "../nextjs-app-router.md",
+      "match": {
+        "kind": "directory",
+        "origin": "active App Router",
+        "anyOf": [
+          "app",
+          "src/app"
+        ]
+      },
+      "extract": [
+        "root",
+        "physicalSegments",
+        "groups",
+        "slots",
+        "publicPattern"
+      ],
+      "scope": "application",
+      "relations": [
+        "configuration"
+      ],
+      "boundary": "Keep physical identity distinct from normalized URL.",
+      "derive": {
+        "physicalKey": [
+          "consumer",
+          "appRoot",
+          "physicalSegments"
+        ],
+        "publicPattern": {
+          "omit": [
+            "groups",
+            "slots"
+          ],
+          "keep": [
+            "dynamicSegments"
+          ]
+        }
+      }
+    },
+    "page": {
+      "source": "../nextjs-app-router.md",
+      "match": {
+        "kind": "fileStem",
+        "origin": "active App Router",
+        "anyOf": [
+          "page"
+        ]
+      },
+      "extract": [
+        "segment",
+        "defaultExport"
+      ],
+      "scope": "segment",
+      "relations": [
+        "appSegment",
+        "routeHandler"
+      ],
+      "candidateRefs": [
+        "NEXT-APP-001"
+      ],
+      "boundary": "Only active same-segment ownership proves this conflict.",
+      "constraintExample": {
+        "ref": "NEXT-APP-001",
+        "groupBy": "appSegment.physicalKey",
+        "incompatibleActiveFileStems": [
+          "page",
+          "route"
+        ],
+        "onUnresolvedActivation": "indeterminate",
+        "report": [
+          "bothPaths",
+          "activationEvidence"
+        ]
+      }
+    },
+    "routeHandler": {
+      "source": "../nextjs-route-handlers.md",
+      "match": {
+        "kind": "namedExport",
+        "origin": "active App Router route entry",
+        "anyOf": [
+          "GET",
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE",
+          "HEAD",
+          "OPTIONS"
+        ]
+      },
+      "extract": [
+        "method",
+        "segment",
+        "normalExits"
+      ],
+      "scope": "segment",
+      "relations": [
+        "appSegment",
+        "page"
+      ],
+      "candidateRefs": [
+        "NEXT-HANDLER-001"
+      ],
+      "boundary": "Throwing redirects do not fall through. File ownership is independent of exported methods.",
+      "placement": {
+        "router": "app",
+        "fileStem": "route",
+        "extensions": "configuration.extensions"
+      }
+    },
+    "pagesPage": {
+      "source": "../nextjs-pages-router.md",
+      "match": {
+        "kind": "file",
+        "origin": "active Pages Router",
+        "anyOf": [
+          "pages/**",
+          "src/pages/**"
+        ]
+      },
+      "extract": [
+        "relativePath",
+        "defaultExport",
+        "dynamicSegments"
+      ],
+      "scope": "application",
+      "relations": [
+        "configuration"
+      ],
+      "boundary": "Separate API entries and special files. Both routers can coexist."
+    },
+    "staticPaths": {
+      "source": "../nextjs-pages-router.md",
+      "match": {
+        "kind": "namedExport",
+        "origin": "Pages Router UI page",
+        "anyOf": [
+          "getStaticPaths",
+          "getStaticProps",
+          "getServerSideProps"
+        ]
+      },
+      "extract": [
+        "exports",
+        "dynamicSegments"
+      ],
+      "scope": "page",
+      "relations": [
+        "pagesPage"
+      ],
+      "candidateRefs": [
+        "NEXT-PAGES-001"
+      ],
+      "boundary": "An absent export may require a check on the page itself.",
+      "alsoMatch": {
+        "kind": "page",
+        "origin": "pagesPage",
+        "anyOf": [
+          "dynamicStaticGeneration"
+        ]
+      }
+    },
+    "apiRoute": {
+      "source": "../nextjs-pages-api-routes.md",
+      "match": {
+        "kind": "file",
+        "origin": "active Pages Router",
+        "anyOf": [
+          "pages/api/**",
+          "src/pages/api/**"
+        ]
+      },
+      "extract": [
+        "defaultExport",
+        "request",
+        "response"
+      ],
+      "scope": "application",
+      "relations": [
+        "configuration"
+      ],
+      "boundary": "Do not require a Pages API handler for an App entry."
+    },
+    "errorBoundary": {
+      "source": "../nextjs-special-files.md",
+      "match": {
+        "kind": "fileStem",
+        "origin": "active App Router",
+        "anyOf": [
+          "error"
+        ]
+      },
+      "extract": [
+        "segment",
+        "clientBoundary",
+        "defaultExport"
+      ],
+      "scope": "segment",
+      "relations": [
+        "appSegment",
+        "clientBoundary"
+      ],
+      "candidateRefs": [
+        "NEXT-FILE-001"
+      ],
+      "boundary": "Resolve re-exports. An absent optional boundary is valid."
+    },
+    "specialFile": {
+      "source": "../nextjs-special-files.md",
+      "match": {
+        "kind": "fileStem",
+        "origin": "active App Router",
+        "anyOf": [
+          "loading",
+          "not-found"
+        ]
+      },
+      "extract": [
+        "segment",
+        "role"
+      ],
+      "scope": "segment",
+      "relations": [
+        "appSegment"
+      ],
+      "boundary": "File names use configured extensions."
+    },
+    "dynamicSegment": {
+      "source": "../nextjs-dynamic-routes.md",
+      "match": {
+        "kind": "pathSegment",
+        "origin": "active router",
+        "anyOf": [
+          "[param]",
+          "[...param]",
+          "[[...param]]"
+        ]
+      },
+      "extract": [
+        "node",
+        "name",
+        "catchAll",
+        "optional",
+        "position"
+      ],
+      "scope": "routeTree",
+      "relations": [
+        "appSegment",
+        "pagesPage"
+      ],
+      "candidateRefs": [
+        "NEXT-DYN-001",
+        "NEXT-DYN-002",
+        "NEXT-DYN-003"
+      ],
+      "boundary": "Keep parameter reuse on one path distinct from conflicting names at one node."
+    },
+    "layout": {
+      "source": "../nextjs-layouts.md",
+      "match": {
+        "kind": "fileStem",
+        "origin": "active App Router",
+        "anyOf": [
+          "layout"
+        ]
+      },
+      "extract": [
+        "segment",
+        "root",
+        "renderedTags"
+      ],
+      "scope": "segment",
+      "relations": [
+        "appSegment"
+      ],
+      "candidateRefs": [
+        "NEXT-LAYOUT-001"
+      ],
+      "boundary": "Root layouts may be beneath groups. Nested layouts need no independent document tags."
+    },
+    "parallelSlot": {
+      "source": "../nextjs-parallel-routes.md",
+      "match": {
+        "kind": "pathSegment",
+        "origin": "active App Router",
+        "anyOf": [
+          "@slot"
+        ]
+      },
+      "extract": [
+        "slot",
+        "parent",
+        "fallback"
+      ],
+      "scope": "segment",
+      "relations": [
+        "layout"
+      ],
+      "boundary": "Slots do not add URL segments."
+    },
+    "interception": {
+      "source": "../nextjs-intercepting-routes.md",
+      "match": {
+        "kind": "pathSegment",
+        "origin": "active App Router",
+        "anyOf": [
+          "(.)",
+          "(..)",
+          "(..)(..)",
+          "(...)"
+        ]
+      },
+      "extract": [
+        "marker",
+        "target",
+        "effectiveDepth"
+      ],
+      "scope": "segment",
+      "relations": [
+        "appSegment",
+        "parallelSlot"
+      ],
+      "candidateRefs": [
+        "NEXT-INTERCEPT-001"
+      ],
+      "boundary": "Exclude route groups and slots before computing depth."
+    },
+    "link": {
+      "source": "../nextjs-navigation.md",
+      "match": {
+        "kind": "jsx",
+        "origin": "next/link",
+        "anyOf": [
+          "default"
+        ]
+      },
+      "extract": [
+        "href",
+        "props",
+        "spreads"
+      ],
+      "scope": "component",
+      "candidateRefs": [
+        "NEXT-LINK-001"
+      ],
+      "boundary": "External anchors are valid."
+    },
+    "clientBoundary": {
+      "source": "../nextjs-server-client-components.md",
+      "match": {
+        "kind": "directive",
+        "origin": "module prologue",
+        "anyOf": [
+          "use client"
+        ]
+      },
+      "extract": [
+        "entry",
+        "imports",
+        "reexports",
+        "props"
+      ],
+      "scope": "application",
+      "relations": [
+        "appSegment"
+      ],
+      "boundary": "Composition can pass server-rendered children."
+    },
+    "serverComponent": {
+      "source": "../nextjs-server-client-components.md",
+      "match": {
+        "kind": "component",
+        "origin": "App Router render graph",
+        "anyOf": [
+          "serverEntry",
+          "serverDependency"
+        ]
+      },
+      "extract": [
+        "entry",
+        "imports",
+        "props",
+        "children"
+      ],
+      "scope": "application",
+      "relations": [
+        "clientBoundary",
+        "page",
+        "layout"
+      ],
+      "boundary": "No directive alone cannot classify arbitrary modules."
+    },
+    "serverAction": {
+      "source": "../nextjs-server-actions.md",
+      "match": {
+        "kind": "directive",
+        "origin": "module or function prologue",
+        "anyOf": [
+          "use server"
+        ]
+      },
+      "extract": [
+        "scope",
+        "runtimeExports",
+        "asyncFlag"
+      ],
+      "scope": "application",
+      "relations": [
+        "clientBoundary"
+      ],
+      "candidateRefs": [
+        "NEXT-ACTION-001"
+      ],
+      "boundary": "Exclude erased exports. Function and file scopes differ."
+    },
+    "staticParameters": {
+      "source": "../nextjs-rendering.md",
+      "match": {
+        "kind": "namedExport",
+        "origin": "active App Router",
+        "anyOf": [
+          "generateStaticParams"
+        ]
+      },
+      "extract": [
+        "returnPaths",
+        "dynamicSegments",
+        "cacheComponents"
+      ],
+      "scope": "segment",
+      "relations": [
+        "dynamicSegment",
+        "configuration"
+      ],
+      "candidateRefs": [
+        "NEXT-RENDER-001"
+      ],
+      "boundary": "Empty arrays are mode-dependent."
+    },
+    "streaming": {
+      "source": "../nextjs-streaming-suspense.md",
+      "match": {
+        "kind": "boundary",
+        "origin": "react or active App Router",
+        "anyOf": [
+          "Suspense",
+          "loading"
+        ]
+      },
+      "extract": [
+        "segment",
+        "children",
+        "fallback"
+      ],
+      "scope": "renderTree",
+      "relations": [
+        "specialFile"
+      ],
+      "boundary": "Do not mandate streaming."
+    },
+    "fetch": {
+      "source": "../nextjs-data-fetching.md",
+      "match": {
+        "kind": "call",
+        "origin": "framework fetch",
+        "anyOf": [
+          "fetch"
+        ]
+      },
+      "extract": [
+        "cache",
+        "revalidate",
+        "requestContext"
+      ],
+      "scope": "call",
+      "relations": [
+        "configuration"
+      ],
+      "candidateRefs": [
+        "NEXT-FETCH-001"
+      ],
+      "boundary": "Exclude shadowed functions. Preserve uncertainty where a spread can change the relevant final fields.",
+      "project": {
+        "options": {
+          "operation": "resolveExpression",
+          "input": "call.arguments[1]",
+          "request": "fields",
+          "paths": {
+            "cache": ["cache"],
+            "revalidate": ["next", "revalidate"]
+          },
+          "preserve": ["writeOrder", "guardedAlternatives", "fieldSources"]
+        }
+      },
+      "constraintExample": {
+        "ref": "NEXT-FETCH-001",
+        "allOf": [
+          {
+            "field": "cache",
+            "equals": "no-store"
+          },
+          {
+            "field": "revalidate",
+            "greaterThan": 0
+          }
+        ]
+      }
+    },
+    "cache": {
+      "source": "../nextjs-caching.md",
+      "match": {
+        "kind": "directive",
+        "origin": "module or function prologue",
+        "anyOf": [
+          "use cache"
+        ]
+      },
+      "extract": [
+        "scope",
+        "asyncFlag",
+        "cacheComponents"
+      ],
+      "scope": "application",
+      "relations": [
+        "configuration"
+      ],
+      "candidateRefs": [
+        "NEXT-CACHE-001"
+      ],
+      "boundary": "Do not mix cache models."
+    },
+    "revalidation": {
+      "source": "../nextjs-revalidation-isr.md",
+      "match": {
+        "kind": "call",
+        "origin": "next/cache",
+        "anyOf": [
+          "updateTag",
+          "revalidateTag"
+        ]
+      },
+      "extract": [
+        "callee",
+        "callerContext",
+        "tagIdentity"
+      ],
+      "scope": "call",
+      "relations": [
+        "serverAction",
+        "routeHandler"
+      ],
+      "candidateRefs": [
+        "NEXT-ISR-001"
+      ],
+      "boundary": "Only apply the action requirement to updateTag."
+    },
+    "metadata": {
+      "source": "../nextjs-metadata.md",
+      "match": {
+        "kind": "namedExport",
+        "origin": "App Router page or layout",
+        "anyOf": [
+          "metadata",
+          "generateMetadata"
+        ]
+      },
+      "extract": [
+        "entry",
+        "segment",
+        "clientBoundary"
+      ],
+      "scope": "segment",
+      "relations": [
+        "clientBoundary",
+        "layout",
+        "page"
+      ],
+      "boundary": "Unnumbered candidate. Preserve inherited metadata and segment merging."
+    },
+    "image": {
+      "source": "../nextjs-images.md",
+      "match": {
+        "kind": "jsx",
+        "origin": "next/image",
+        "anyOf": [
+          "default"
+        ]
+      },
+      "extract": [
+        "srcKind",
+        "width",
+        "height",
+        "fill",
+        "spreads"
+      ],
+      "scope": "component",
+      "candidateRefs": [
+        "NEXT-IMAGE-001"
+      ],
+      "boundary": "Preserve static imports and fill."
+    },
+    "font": {
+      "source": "../nextjs-fonts.md",
+      "match": {
+        "kind": "call",
+        "origin": "next/font/local",
+        "anyOf": [
+          "default"
+        ]
+      },
+      "extract": [
+        "src",
+        "callerDirectory"
+      ],
+      "scope": "module",
+      "candidateRefs": [
+        "NEXT-FONT-001"
+      ],
+      "boundary": "Exclude Google font imports."
+    },
+    "script": {
+      "source": "../nextjs-scripts.md",
+      "match": {
+        "kind": "jsx",
+        "origin": "next/script",
+        "anyOf": [
+          "default"
+        ]
+      },
+      "extract": [
+        "strategy",
+        "renderParents",
+        "router"
+      ],
+      "scope": "renderTree",
+      "relations": [
+        "layout",
+        "pagesPage"
+      ],
+      "candidateRefs": [
+        "NEXT-SCRIPT-001"
+      ],
+      "boundary": "Resolve root layout versus custom Document."
+    },
+    "locale": {
+      "source": "../nextjs-internationalization.md",
+      "match": {
+        "kind": "routingEvidence",
+        "origin": "active router",
+        "anyOf": [
+          "localeSegment",
+          "localeNegotiation"
+        ]
+      },
+      "extract": [
+        "localeSource",
+        "segment"
+      ],
+      "scope": "application",
+      "relations": [
+        "dynamicSegment"
+      ],
+      "boundary": "A dynamic parameter alone cannot establish localization."
+    },
+    "proxy": {
+      "source": "../nextjs-proxy-middleware.md",
+      "match": {
+        "kind": "fileStem",
+        "origin": "application or src root",
+        "anyOf": [
+          "proxy",
+          "middleware"
+        ]
+      },
+      "extract": [
+        "entry",
+        "exports",
+        "matcher",
+        "runtime"
+      ],
+      "scope": "application",
+      "relations": [
+        "configuration"
+      ],
+      "candidateRefs": [
+        "NEXT-PROXY-001",
+        "NEXT-PROXY-002"
+      ],
+      "boundary": "Legacy middleware is distinct. Deprecation alone does not block."
+    },
+    "runtime": {
+      "source": "../nextjs-runtime.md",
+      "match": {
+        "kind": "namedExport",
+        "origin": "active route entry",
+        "anyOf": [
+          "runtime"
+        ]
+      },
+      "extract": [
+        "target",
+        "runtimeImports"
+      ],
+      "scope": "entry",
+      "relations": [
+        "routeHandler",
+        "page"
+      ],
+      "candidateRefs": [
+        "NEXT-RUNTIME-001"
+      ],
+      "boundary": "Exclude type-only imports and separate Node roots."
+    },
+    "redirect": {
+      "source": "../nextjs-redirects.md",
+      "match": {
+        "kind": "configField",
+        "origin": "next.config",
+        "anyOf": [
+          "redirects"
+        ]
+      },
+      "extract": [
+        "source",
+        "destination",
+        "permanent",
+        "statusCode"
+      ],
+      "scope": "application",
+      "relations": [
+        "configuration"
+      ],
+      "candidateRefs": [
+        "NEXT-REDIRECT-001"
+      ],
+      "boundary": "Boolean false is valid. A numeric string is not a numeric status."
+    },
+    "rewrite": {
+      "source": "../nextjs-rewrites.md",
+      "match": {
+        "kind": "configField",
+        "origin": "next.config",
+        "anyOf": [
+          "rewrites"
+        ]
+      },
+      "extract": [
+        "phase",
+        "source",
+        "destination"
+      ],
+      "scope": "application",
+      "relations": [
+        "configuration"
+      ],
+      "candidateRefs": [
+        "NEXT-REWRITE-001"
+      ],
+      "boundary": "Preserve phased rules and external targets."
+    },
+    "header": {
+      "source": "../nextjs-headers.md",
+      "match": {
+        "kind": "configField",
+        "origin": "next.config",
+        "anyOf": [
+          "headers"
+        ]
+      },
+      "extract": [
+        "source",
+        "entries",
+        "keyTypes",
+        "valueTypes"
+      ],
+      "scope": "application",
+      "relations": [
+        "configuration"
+      ],
+      "candidateRefs": [
+        "NEXT-HEADER-001"
+      ],
+      "boundary": "An empty outer list is valid."
+    },
+    "instrumentation": {
+      "source": "../nextjs-instrumentation.md",
+      "match": {
+        "kind": "fileStem",
+        "origin": "application or src root",
+        "anyOf": [
+          "instrumentation"
+        ]
+      },
+      "extract": [
+        "register",
+        "runtimeImports"
+      ],
+      "scope": "application",
+      "relations": [
+        "runtime"
+      ],
+      "boundary": "Optional entry. Runtime-specific branches matter."
+    },
+    "build": {
+      "source": "../nextjs-build.md",
+      "match": {
+        "kind": "command",
+        "origin": "resolved next CLI",
+        "anyOf": [
+          "build"
+        ]
+      },
+      "extract": [
+        "flags",
+        "customWebpack",
+        "turbopack"
+      ],
+      "scope": "application",
+      "relations": [
+        "configuration"
+      ],
+      "candidateRefs": [
+        "NEXT-BUILD-001"
+      ],
+      "boundary": "Wrappers can change effective flags."
+    },
+    "deployment": {
+      "source": "../nextjs-deployment.md",
+      "match": {
+        "kind": "configField",
+        "origin": "next.config",
+        "anyOf": [
+          "output"
+        ]
+      },
+      "extract": [
+        "output",
+        "target",
+        "adapter"
+      ],
+      "scope": "application",
+      "relations": [
+        "configuration"
+      ],
+      "boundary": "No platform inference from filenames."
+    },
+    "staticExport": {
+      "source": "../nextjs-static-export.md",
+      "match": {
+        "kind": "configValue",
+        "origin": "next.config output",
+        "anyOf": [
+          "export"
+        ]
+      },
+      "extract": [
+        "features",
+        "requestDependencies"
+      ],
+      "scope": "application",
+      "relations": [
+        "deployment",
+        "serverAction",
+        "proxy",
+        "routeHandler",
+        "revalidation"
+      ],
+      "candidateRefs": [
+        "NEXT-EXPORT-001"
+      ],
+      "boundary": "Static GET with a fixed response can be valid."
+    },
+    "testing": {
+      "source": "../nextjs-testing.md",
+      "match": {
+        "kind": "tooling",
+        "origin": "workspace",
+        "anyOf": [
+          "vitest"
+        ]
+      },
+      "extract": [
+        "runner",
+        "setup"
+      ],
+      "scope": "consumer",
+      "relations": [
+        "workspace"
+      ],
+      "boundary": "Example only. No runner is required."
+    },
+    "runtimeCompatibility": {
+      "source": "../nextjs-migration.md",
+      "match": {
+        "kind": "manifest",
+        "origin": "workspace",
+        "anyOf": [
+          "next"
+        ]
+      },
+      "extract": [
+        "nodeVersion",
+        "typescriptVersion",
+        "usesTypescript"
+      ],
+      "scope": "consumer",
+      "relations": [
+        "workspace"
+      ],
+      "candidateRefs": [
+        "NEXT-MIG-001"
+      ],
+      "boundary": "Compare resolved versions only."
+    }
+  }
+}

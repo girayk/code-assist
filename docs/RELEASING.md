@@ -1,0 +1,90 @@
+# Releasing
+
+Two repositories are released separately: this one (engine and plugin) and [code-assist-packs](https://github.com/girayk/code-assist-packs) (rules). Publishing needs the owner's explicit approval each time.
+
+## Order
+
+**Users must have the new engine before the new packs reach them.** Release the engine first, or publish the packs without marking them as latest. The pack parser rejects unknown keys. When a project needs a pack that uses a key its engine does not know, `init` and a pack update stop with a schema error, and none of the project's packs are installed. A project that is already initialized keeps its locked packs and continues to work.
+
+The index has a `minEngineVersion` field, but no engine version reads it yet. The order is the only protection.
+
+| What changed | What to release |
+| --- | --- |
+| Only `src/` or the plugin | Engine |
+| Only pack data that the released engine accepts | Packs |
+| Packs that use a new schema key | Both, in [this order](#packs-that-a-released-engine-rejects) |
+| Default pack release in `src/registry.ts` | Packs first, then the pin in the next engine version |
+
+### Packs that a released engine rejects
+
+`init` and the panel take the release that GitHub marks as "latest". If it contains packs that the installed engine rejects, `init` stops with exit code 2 in every new project that uses one of them. Projects with a lock keep working.
+
+Engine `0.1.0-pre.19` rejects 20 of the 100 packs in `v2026.12.24`, among them `next`, `zod`, `@nestjs/core`, `drizzle-orm` and `typeorm`. `v2026.12.24` is therefore not marked as latest, and `0.1.0-pre.20` names it in `DEFAULT_REGISTRY`. Release in this order whenever packs need a new engine:
+
+1. Publish the pack release **without** marking it as latest. The release workflow of the packs repository does this. Check it with `gh api repos/girayk/code-assist-packs/releases/latest --jq .tag_name`: it must still name the old release.
+2. Set `DEFAULT_REGISTRY` in `src/registry.ts` to the new release and publish the engine. This engine prefers its own pin over an older "latest", so new projects get the new packs. An older engine still gets the old ones.
+3. Mark the pack release as latest (`gh release edit <tag> --latest`) only when no user is on an engine that rejects it.
+
+## Engine and plugin
+
+Users install the plugin from the `plugin-claude` branch, which contains only the built plugin. `.claude-plugin/marketplace.json` on `main` points to that branch. A version reaches users when both are pushed.
+
+1. Move the `[Unreleased]` entries of `CHANGELOG.md` to a section for the new version.
+2. Run `npm run bump:pre` (or `node scripts/bump-version.cjs X.Y.Z`). It updates `package.json`, `package-lock.json`, `plugin.json` and `marketplace.json`.
+3. Run the checks:
+
+   ```sh
+   npm test
+   npm run test:catalog
+   npm run test:framework
+   npm run test:nest126
+   npm run test:next-releases
+   npm run test:integrations
+   npm run package
+   npm run validate
+   ```
+
+4. Commit and push `main`.
+5. Publish the `plugin-claude` branch.
+   - When the CI workflow is enabled, a green push to `main` does this (`publish-claude-plugin` in [ci.yml](../.github/workflows/ci.yml)).
+   - When it is disabled, publish the archive from step 3 by hand:
+
+   ```sh
+   STAGE=$(mktemp -d)
+   git fetch origin plugin-claude
+   git worktree add --detach "$STAGE" origin/plugin-claude
+   rm -rf "$STAGE/plugins/claude"
+   mkdir -p "$STAGE/plugins/claude"
+   unzip -q .build/code-assist.zip -d "$STAGE/plugins/claude"
+   git -C "$STAGE" add plugins/claude
+   git -C "$STAGE" commit -m "Build plugins/claude from $(git rev-parse --short HEAD)"
+   git -C "$STAGE" push origin HEAD:plugin-claude
+   git worktree remove "$STAGE"
+   ```
+
+6. Update an installed plugin with `claude plugin marketplace update code-assist` and `claude plugin update code-assist@code-assist`, and check its version.
+
+A `v*` tag starts [release.yml](../.github/workflows/release.yml). It tests, packages and creates a GitHub release with `code-assist.zip` and `SHA256SUMS.txt`. The tag must match the version in `package.json` and `plugin.json`. Installing the plugin does not need a tag. The GitHub Action needs one before its documentation can name a version. Do not tag yet: this workflow and CI run `npm test` with the full pack catalog, and the test fixtures cover only a smaller checkout ([known pitfalls](AGENT-CONTINUITY.md#4-known-pitfalls--do-not-repeat-these-mistakes)).
+
+The archive also contains the packs of the local `packs/` checkout. They are used only by a project without `.code-assist/packs-lock.json` and without a `registry` setting. `init` downloads the latest signed packs instead.
+
+## Packs
+
+1. Check that the released engine accepts every pack. See [Order](#order).
+2. Run `node scripts/index.mjs --check` in the packs repository and load the catalog with the engine that users have.
+3. Move the `[Unreleased]` entries of its `CHANGELOG.md` to a section for the new tag, commit and push `main`.
+4. Push a dated tag such as `vYYYY.MM.DD` (add `.N` for a second release on one day). The release workflow validates the packs, builds and signs `index.json` and publishes the release without marking it as latest. Do not commit `index.json` or its signature: the engine reads both from the release, and an older engine reads a committed index first and then rejects the signature.
+5. If every engine in use accepts the packs, mark the release as latest: `gh release edit <tag> --latest`. Otherwise follow [this order](#packs-that-a-released-engine-rejects). `init` and the panel find the latest signed release on their own. Projects keep the release in their `packs-lock.json` until someone updates it.
+6. Optional: set the new `url`, `release` and `indexSha256` in `DEFAULT_REGISTRY` (`src/registry.ts`) for the next engine version. This pin is used when the newest release cannot be reached or verified.
+
+## Test an engine and a catalog together
+
+Build the index from the local checkout, serve the directory on `127.0.0.1` and use a temporary project and cache:
+
+```sh
+node scripts/index.mjs --out index.json --release vYYYY.MM.DD --commit "$(git rev-parse HEAD)"
+CODE_ASSIST_PACK_CACHE=$(mktemp -d) node /path/to/dist/cli.cjs init \
+  --url http://127.0.0.1:PORT --release vYYYY.MM.DD --sha256 <sha256 of index.json>
+```
+
+Run it once with the released `cli.cjs` and once with the new one. The first run shows whether the packs can be released before the engine.

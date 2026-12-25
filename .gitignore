@@ -1,0 +1,16 @@
+node_modules/
+/packs/
+plugins/*/dist/
+plugins/*/packs/
+.build/
+.code-assist/state/
+.DS_Store
+
+# Local notes, never committed
+/Agends.md
+/.marketplace.md
+/docs/HANDOFF.md
+/docs/specs/pilot.md
+/docs/research/consumer-pilot.md
+/docs/research/pilot-results.md
+/docs/research/pilot-timings.txt

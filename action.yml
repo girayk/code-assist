@@ -1,0 +1,123 @@
+name: code-assist
+description: Deterministic, offline framework and architecture guardrails for JavaScript and TypeScript repositories.
+author: code-assist contributors
+
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  mode:
+    description: "CLI mode to run: check, analyze, or staged."
+    required: false
+    default: "check"
+  working-directory:
+    description: "Target repository directory to analyze."
+    required: false
+    default: "."
+  sync:
+    description: "Sync SHA-256-verified packs from code-assist-packs before running."
+    required: false
+    default: "true"
+  summary:
+    description: "Pass --summary when mode is check."
+    required: false
+    default: "true"
+  check-map:
+    description: "Pass --check-map when mode is staged."
+    required: false
+    default: "false"
+  fail-on-unknown:
+    description: "Fail the step when exit code is 3 (unresolved evidence without blocking findings)."
+    required: false
+    default: "false"
+  node-version:
+    description: "Node.js version to use (minimum 22.14)."
+    required: false
+    default: "22"
+  github-token:
+    description: "Optional token for accessing a private pack registry."
+    required: false
+    default: ""
+
+outputs:
+  exit-code:
+    description: "Exit code returned by code-assist (0 clean, 1 blocking violation, 2 error, 3 unknown)."
+    value: ${{ steps.run.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Build code-assist CLI and engine
+      shell: bash
+      run: |
+        set -euo pipefail
+        ACTION_DIR="${{ github.action_path }}"
+        if [ ! -f "$ACTION_DIR/plugins/claude/dist/cli.cjs" ] || [ ! -f "$ACTION_DIR/plugins/claude/dist/engine.cjs" ]; then
+          npm ci --prefix "$ACTION_DIR" --ignore-scripts
+          "$ACTION_DIR/node_modules/.bin/esbuild" "$ACTION_DIR/src/engine.ts" \
+            --bundle --platform=node --target=node22 \
+            --outfile="$ACTION_DIR/plugins/claude/dist/engine.cjs"
+          "$ACTION_DIR/node_modules/.bin/esbuild" "$ACTION_DIR/src/cli.ts" \
+            --bundle --platform=node --target=node22 --external:./engine.cjs \
+            --outfile="$ACTION_DIR/plugins/claude/dist/cli.cjs"
+        fi
+
+    - name: Run code-assist
+      id: run
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        MODE: ${{ inputs.mode }}
+        DO_SYNC: ${{ inputs.sync }}
+        DO_SUMMARY: ${{ inputs.summary }}
+        DO_CHECK_MAP: ${{ inputs.check-map }}
+        FAIL_ON_UNKNOWN: ${{ inputs.fail-on-unknown }}
+      run: |
+        set -euo pipefail
+        CLI="${{ github.action_path }}/plugins/claude/dist/cli.cjs"
+
+        case "$MODE" in
+          check|analyze|staged) ;;
+          *)
+            echo "::error::Unsupported mode '$MODE'. Expected check, analyze, or staged."
+            exit 2
+            ;;
+        esac
+
+        if [ "$DO_SYNC" = "true" ]; then
+          node "$CLI" sync
+        fi
+
+        ARGS=("$MODE")
+        if [ "$MODE" = "check" ] && [ "$DO_SUMMARY" = "true" ]; then
+          ARGS+=("--summary")
+        fi
+        if [ "$MODE" = "staged" ] && [ "$DO_CHECK_MAP" = "true" ]; then
+          ARGS+=("--check-map")
+        fi
+
+        set +e
+        OUTPUT=$(node "$CLI" "${ARGS[@]}")
+        CODE=$?
+        set -e
+
+        echo "$OUTPUT"
+        echo "exit-code=$CODE" >> "$GITHUB_OUTPUT"
+
+        {
+          echo "### code-assist (\`${MODE}\`)"
+          echo ""
+          echo "Exit code: \`${CODE}\`"
+        } >> "$GITHUB_STEP_SUMMARY"
+
+        if [ "$CODE" -eq 3 ] && [ "$FAIL_ON_UNKNOWN" != "true" ]; then
+          exit 0
+        fi
+        exit "$CODE"

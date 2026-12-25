@@ -1,0 +1,19 @@
+{
+  "name": "code-assist",
+  "version": "0.1.0-pre.20",
+  "description": "Check proposed JS and TS edits against project-local bindings and framework evidence.",
+  "defaultEnabled": false,
+  "license": "MIT",
+  "icon": ".claude-plugin/icon.png",
+  "network": {
+    "hosts": [
+      "github.com",
+      "objects.githubusercontent.com",
+      "raw.githubusercontent.com"
+    ]
+  },
+  "author": {
+    "name": "code-assist contributors"
+  },
+  "types": "./types/index.d.ts"
+}

@@ -1,0 +1,47 @@
+name: Framework suites
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: framework-suites-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: NestJS / Next.js / SvelteKit core
+            install: npm ci --prefix tests/framework --ignore-scripts
+            command: npm run test:framework
+          - name: NestJS 12.6.3 release
+            install: npm ci --prefix tests/nest126 --ignore-scripts
+            command: npm run test:nest126
+          - name: Next.js 15 & 16 releases
+            install: npm ci --prefix tests/next15 --ignore-scripts && npm ci --prefix tests/next16 --ignore-scripts
+            command: npm run test:next-releases
+          - name: Adapter integrations
+            install: npm ci --prefix tests/integrations --ignore-scripts
+            command: npm run test:integrations
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: girayk/code-assist-packs
+          path: packs
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: ${{ matrix.install }}
+      - run: ${{ matrix.command }}
