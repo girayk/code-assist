@@ -19,7 +19,7 @@ The index has a `minEngineVersion` field, but no engine version reads it yet. Th
 
 `init` and the panel take the release that GitHub marks as "latest". If it contains packs that the installed engine rejects, `init` stops with exit code 2 in every new project that uses one of them. Projects with a lock keep working.
 
-Engine `0.1.0-pre.19` rejects 20 of the 100 packs in `v2026.12.24`, among them `next`, `zod`, `@nestjs/core`, `drizzle-orm` and `typeorm`. `v2026.12.24` is therefore not marked as latest, and `0.1.0-pre.20` names it in `DEFAULT_REGISTRY`. Release in this order whenever packs need a new engine:
+Engine `0.1.0-pre.20` rejects 17 of the 100 packs in `v2026.12.25`, among them `zod`, `drizzle-orm`, `typeorm`, `@prisma/client` and `pg`. `v2026.12.25` is therefore not marked as latest, and `0.1.0-pre.21` names it in `DEFAULT_REGISTRY`. The same holds for `v2026.12.24`, which `0.1.0-pre.19` rejects and `0.1.0-pre.20` names. Release in this order whenever packs need a new engine:
 
 1. Publish the pack release **without** marking it as latest. The release workflow of the packs repository does this. Check it with `gh api repos/girayk/code-assist-packs/releases/latest --jq .tag_name`: it must still name the old release.
 2. Set `DEFAULT_REGISTRY` in `src/registry.ts` to the new release and publish the engine. This engine prefers its own pin over an older "latest", so new projects get the new packs. An older engine still gets the old ones.
@@ -72,8 +72,8 @@ The archive also contains the packs of the local `packs/` checkout. They are use
 
 1. Check that the released engine accepts every pack. See [Order](#order).
 2. Run `node scripts/index.mjs --check` in the packs repository and load the catalog with the engine that users have.
-3. Move the `[Unreleased]` entries of its `CHANGELOG.md` to a section for the new tag, commit and push `main`.
-4. Push a dated tag such as `vYYYY.MM.DD` (add `.N` for a second release on one day). The release workflow validates the packs, builds and signs `index.json` and publishes the release without marking it as latest. Do not commit `index.json` or its signature: the engine reads both from the release, and an older engine reads a committed index first and then rejects the signature.
+3. Move the `[Unreleased]` entries of its `CHANGELOG.md` to a section for the new version, such as `## vYYYY.MM.DD - YYYY-MM-DD` (add `.N` to the version for a second release on one day). **This publishes the version as soon as it reaches `main`**, so get the owner's approval first.
+4. The release workflow of the packs repository then validates the packs, builds and signs `index.json`, and creates the tag and the release without marking it as latest. It does nothing when the tag exists. A `v*` tag that is pushed by hand works as well. Do not commit `index.json` or its signature: the engine reads both from the release, and an older engine reads a committed index first and then rejects the signature.
 5. If every engine in use accepts the packs, mark the release as latest: `gh release edit <tag> --latest`. Otherwise follow [this order](#packs-that-a-released-engine-rejects). `init` and the panel find the latest signed release on their own. Projects keep the release in their `packs-lock.json` until someone updates it.
 6. Optional: set the new `url`, `release` and `indexSha256` in `DEFAULT_REGISTRY` (`src/registry.ts`) for the next engine version. This pin is used when the newest release cannot be reached or verified.
 

@@ -15,10 +15,10 @@ const SAFE_RELEASE = /^[a-zA-Z0-9._-]+$/;
 const SHA256 = /^[0-9a-f]{64}$/;
 
 export const DEFAULT_REGISTRY = {
-  url: "https://raw.githubusercontent.com/girayk/code-assist-packs/v2026.12.24",
-  release: "v2026.12.24",
+  url: "https://raw.githubusercontent.com/girayk/code-assist-packs/v2026.12.25",
+  release: "v2026.12.25",
   indexSha256:
-    "0863cfd83f7a10209c765cbe9b2ad821d6bdd1f6a0b5d4b8ae698bffb9a148c0",
+    "461e78456168b0797fde0a91824b5089961909c00a61cc2cde19f4135e947ed1",
   publicKey:
     "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAad0yYmukvJwkY+lubJuk8stbLf3mXWAfBhXO3vCbgJ8=\n-----END PUBLIC KEY-----\n",
 } as const;

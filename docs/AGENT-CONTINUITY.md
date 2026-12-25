@@ -191,7 +191,7 @@ Do not copy live pack, rule or version counts here. The sources are [code-assist
 
 ### Released and unreleased
 
-Engine `0.1.0-pre.20` is released together with the packs `v2026.12.24`. Older engines reject 20 of these packs, so that pack release is not marked as latest: new projects get it from the engine, and projects on an older engine keep `v2026.12.19.6`. Mark it as latest only when nobody uses an older engine. Until then a new pack release reaches users only through a new pin in the engine. Entries under `[Unreleased]` in the changelogs are not released. Order and commands: [RELEASING.md](RELEASING.md).
+Engine `0.1.0-pre.21` is released together with the packs `v2026.12.25`. `0.1.0-pre.20` rejects 17 of these packs, so that pack release is not marked as latest: new projects get it from the engine, and `0.1.0-pre.20` keeps its own pin `v2026.12.24`. Mark it as latest only when nobody uses an older engine. Until then a new pack release reaches users only through a new pin in the engine. Entries under `[Unreleased]` in the changelogs are not released. Order and commands: [RELEASING.md](RELEASING.md).
 
 The `CI` and `Framework suites` workflows are disabled in the repository settings. Run the suites locally and report the counts.
 

@@ -1,6 +1,6 @@
 {
   "name": "code-assist",
-  "version": "0.1.0-pre.20",
+  "version": "0.1.0-pre.21",
   "description": "Check proposed JS and TS edits against project-local bindings and framework evidence.",
   "defaultEnabled": false,
   "license": "MIT",
