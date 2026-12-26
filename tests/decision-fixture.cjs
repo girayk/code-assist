@@ -1,8 +1,8 @@
 const { analyze, findingKey } = require("../.build/engine");
-const { loadPacks, rules } = require("../.build/pack");
+const { rules } = require("../.build/pack");
 const fixture = require("./site-fixture.cjs");
 const selectorExamples = require("./selector-pack-fixture.cjs");
-const packs = loadPacks("packs");
+const packs = require("./bundled-packs.cjs");
 const deps = Object.assign(
   { typescript: "5.0.4", vitest: "4.0.0" },
   ...packs.map((p) => ({ [p.dependency]: p.version, ...p.requires })),

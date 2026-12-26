@@ -1,7 +1,20 @@
 {
   "name": "code-assist",
-  "version": "0.1.0-pre.21",
+  "version": "0.1.0-pre.22",
   "description": "Check proposed JS and TS edits against project-local bindings and framework evidence.",
+  "homepage": "https://github.com/girayk/code-assist",
+  "repository": "https://github.com/girayk/code-assist",
+  "keywords": [
+    "static-analysis",
+    "guardrails",
+    "typescript",
+    "javascript",
+    "code-quality",
+    "architecture",
+    "nestjs",
+    "nextjs",
+    "react"
+  ],
   "defaultEnabled": false,
   "license": "MIT",
   "icon": ".claude-plugin/icon.png",

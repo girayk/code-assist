@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+## [0.1.0-pre.22] - 2026-12-26
+
+The first version that is published as a GitHub release. It uses the same packs as 0.1.0-pre.21 (`v2026.12.25`). The checks are unchanged.
+
+### Fixed
+- `init`, `sync` and pack updates work when `GH_TOKEN` or `GITHUB_TOKEN` is expired or limited to other repositories. GitHub answers 404 for a public file with such a token, which stopped the installation. The file is now requested again without the token (`src/registry.ts`, `tests/registry.test.cjs`).
+- The README no longer says that a Drizzle `delete()` without `.where()` gives a warning. The packs dropped that rule in `v2026.12.25`.
+- Links from `docs/research/` to pack files open the packs repository. They pointed to a folder that Git ignores.
+
+### Changed
+- `npm test` passes with the whole pack catalog in `packs/`. `scripts/bundled-packs.json` lists the packs that the plugin ships, and the build and the generated fixtures use this list. The plugin contains the same packs as before.
+- The `CI` and `Framework suites` workflows are enabled. The nightly run also tests the whole catalog (`npm run test:catalog`).
+- A `v*` tag creates a GitHub release with the notes of this file. A version with a suffix such as `-pre.22` becomes a pre-release.
+- The plugin and its marketplace entry have keywords, and the plugin names its homepage and repository.
+
 ## [0.1.0-pre.21] - 2026-12-25
 
 New projects get the packs of `v2026.12.25` (`src/registry.ts`). They give far fewer wrong warnings: of 5,644 warnings in 1,909 public projects, 1,699 were wrong before, and 13 of 3,918 are now ([report](https://github.com/girayk/code-assist-packs/blob/main/reports/report.md)). An initialized project keeps its packs until you click **Update** in the panel or automatic updates are on. After that, everyone who works on the project needs this version, because older ones reject 17 of the new packs. Packs that use `since`, `typesOnlySince`, `sqlValues`, `notInside`, `requireAwaitUnlessFields` or `features[].register.rest` need this version. Older versions reject the whole pack.

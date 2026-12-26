@@ -90,7 +90,7 @@ Packs also contain `bestPractices`. These are texts for the agent, not checks. T
 
 ### Integrity & external registry sync
 
-- **Bundled packs:** `scripts/distribution.cjs` hashes every loaded pack and generated guide into `plugins/claude/dist/integrity.json`. `cli.ts` verifies both hash and `path` before running.
+- **Bundled packs:** `scripts/distribution.cjs` hashes every pack listed in `scripts/bundled-packs.json` and every generated guide into `plugins/claude/dist/integrity.json`. `cli.ts` verifies both hash and `path` before running.
 - **External registry (`init` / `sync`):** [registry.ts](src/registry.ts) verifies `index.json` against the pinned `indexSha256` and/or embedded Ed25519 `publicKey` (`index.json.sig`), downloads only packs matching the workspace's dependencies, verifies every file's SHA-256, writes atomically into the user cache (`~/.cache/code-assist/packs/<release>/`), and renders deterministic `guides/<name>.md` files. See [external-pack-registry.md](docs/specs/external-pack-registry.md).
 
 ---

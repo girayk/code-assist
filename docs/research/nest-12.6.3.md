@@ -2,13 +2,13 @@
 
 2026-12-17 · [Decision review](decision-review.md) · [Coverage and remaining work](framework-inventory/README.md#executable-coverage)
 
-Only a consumer resolving both `@nestjs/core` and `@nestjs/common` to 12.6.3 qualifies. The [pack](../../packs/npm/@nestjs/core/v12/pack.json) lists the 46 eligible IDs explicitly. Two rules do not apply to this pair and five can only advise. The primary 12.7.2 pair has 48 eligible IDs and five advisories. Both use the same 53 IDs. Independently versioned packs keep their own evidence.
+Only a consumer resolving both `@nestjs/core` and `@nestjs/common` to 12.6.3 qualifies. The [pack](https://github.com/girayk/code-assist-packs/blob/main/npm/@nestjs/core/v12/pack.json) lists the 46 eligible IDs explicitly. Two rules do not apply to this pair and five can only advise. The primary 12.7.2 pair has 48 eligible IDs and five advisories. Both use the same 53 IDs. Independently versioned packs keep their own evidence.
 
 ## What changed between releases
 
 The [12.7.0 release notes](https://github.com/nestjs/nest/releases/tag/v12.7.0) describe two new startup checks in this pack. The [paired runtime probes](../../tests/framework/nest-release.cjs) exercise each failing input and a working neighbor on each exact pair. Both malformed inputs initialize on 12.6.3 and fail on 12.7.2. Successful initialization says nothing about successful request handling.
 
-The separate [testing pack](../../packs/npm/@nestjs/testing/v12/pack.json) also sees a difference. Replacing a request-scoped provider with a simple factory retains the original scope in [12.6.3](https://github.com/nestjs/nest/blob/v12.6.3/packages/core/injector/instance-wrapper.ts#L597-L626). The [12.7.2 replacement](https://github.com/nestjs/nest/blob/v12.7.2/packages/core/injector/instance-wrapper.ts#L619-L632) resets it. The [compiled module probes](../../tests/framework/nest.cjs) exercise repeated overrides and the final strategy. NEST-TEST-001 can report the older scoped get as advice only. Opaque options stay unresolved.
+The separate [testing pack](https://github.com/girayk/code-assist-packs/blob/main/npm/@nestjs/testing/v12/pack.json) also sees a difference. Replacing a request-scoped provider with a simple factory retains the original scope in [12.6.3](https://github.com/nestjs/nest/blob/v12.6.3/packages/core/injector/instance-wrapper.ts#L597-L626). The [12.7.2 replacement](https://github.com/nestjs/nest/blob/v12.7.2/packages/core/injector/instance-wrapper.ts#L619-L632) resets it. The [compiled module probes](../../tests/framework/nest.cjs) exercise repeated overrides and the final strategy. NEST-TEST-001 can report the older scoped get as advice only. Opaque options stay unresolved.
 
 ## Eligible rules
 

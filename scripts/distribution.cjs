@@ -12,8 +12,15 @@ const distDir = path.join(targetDir, "dist");
 const stagedPacks = path.join(targetDir, "packs");
 fs.rmSync(stagedPacks, { recursive: true, force: true });
 
+// `packs/` can hold the whole catalog. The plugin ships only the listed packs.
+const shipped = require("./bundled-packs.json");
+const entries = loadPackEntries("packs").filter(({ dir }) => shipped.includes(dir));
+const missing = shipped.filter((dir) => !entries.some((entry) => entry.dir === dir));
+if (missing.length)
+  throw Error("Bundled packs missing in packs/: " + missing.join(", "));
+
 const manifest = {};
-for (const { pack, dir, files } of loadPackEntries("packs")) {
+for (const { pack, dir, files } of entries) {
   const name = pack.name;
   const text = renderGuide(pack);
   fs.writeFileSync(path.join(distDir, name + ".md"), text);

@@ -367,10 +367,12 @@ async function fetchText(url: string, deadline: number): Promise<string> {
   ) {
     headers.Authorization = `Bearer ${token}`;
   }
-  const response = await fetch(url, {
-    headers,
-    signal: AbortSignal.timeout(remaining),
-  });
+  const signal = AbortSignal.timeout(remaining);
+  let response = await fetch(url, { headers, signal });
+  // GitHub answers 404 for a public file when the token is expired or limited
+  // to other repositories. The file may still be readable without it.
+  if (headers.Authorization && [401, 403, 404].includes(response.status))
+    response = await fetch(url, { signal });
   if (!response.ok)
     throw Error(`Failed to fetch ${url} (HTTP ${response.status})`);
   return response.text();
