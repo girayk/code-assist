@@ -81,11 +81,12 @@ em.execute("UPDATE users SET ...");        // raw SQL outside *.repository.ts
 
 ### Claude Code
 
-1. Install the plugin in Claude Code:
+1. Install the plugin in Claude Code and enable it (it is off after the installation):
 
    ```sh
    claude plugin marketplace add girayk/code-assist
    claude plugin install code-assist@code-assist
+   claude plugin enable code-assist@code-assist
    ```
 
 2. Open any JavaScript or TypeScript project and click **Initialize** in the `code-assist` bar above the prompt (or run `/code-assist:init`).
