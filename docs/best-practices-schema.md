@@ -4,7 +4,7 @@
 
 ## Schema (`bestPractices`)
 
-Each element in `bestPractices` is validated strictly by `bestPracticeSchema` in [src/pack.ts](../src/pack.ts):
+Each element in `bestPractices` is validated strictly by `bestPracticeSchema` in [src/pack-schema.ts](../src/pack-schema.ts):
 
 | Field | Type | Required | Constraints | Purpose |
 | --- | --- | --- | --- | --- |

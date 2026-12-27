@@ -207,7 +207,7 @@ src/              # Library-agnostic engine, CLI, pack loader, lockfile readers,
 plugins/
   claude/         # Claude Code plugin manifest, hooks, AbovePrompt panel, slash commands, types, and guide
 packs/            # Gitignored local checkout of code-assist-packs (shared by all adapters)
-scripts/          # Distribution builder, archive bundler, version bumper, index generator, smoke/measure scripts
+scripts/          # Bundler, distribution builder, archive builder, version bumper, index generator, smoke/measure scripts
 tests/            # Standard, decision, registry, lockfile, hook, panel, map/policy, and framework suites
 docs/             # Architecture docs, specs, and evidence tables (see docs/README.md)
 .github/          # CI, nightly framework suites, release automation, issue and PR templates, Dependabot

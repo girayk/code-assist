@@ -28,7 +28,7 @@
     "node": ">=22.14"
   },
   "scripts": {
-    "build": "tsc --outDir .build && esbuild src/engine.ts --bundle --platform=node --target=node22 --outfile=plugins/claude/dist/engine.cjs && esbuild src/cli.ts --bundle --platform=node --target=node22 --external:./engine.cjs --outfile=plugins/claude/dist/cli.cjs && node scripts/distribution.cjs",
+    "build": "tsc --outDir .build && node scripts/bundle.cjs && node scripts/distribution.cjs",
     "test": "npm run build && node --test tests/*.test.cjs",
     "test:catalog": "tsc --outDir .build && node --test tests/catalog/*.cjs",
     "test:decisions": "tsc --outDir .build && node --test tests/coverage.test.cjs tests/decision-*.test.cjs tests/*-oracle.test.cjs tests/plan.test.cjs tests/*-plans.test.cjs tests/fields.test.cjs tests/identity.test.cjs",
