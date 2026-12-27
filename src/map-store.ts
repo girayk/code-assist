@@ -1,35 +1,34 @@
 import { append } from "./model";
 import fs from "node:fs";
 import path from "node:path";
-
-export type ParamShape = {
-  name: string;
-  type: string;
-  optional?: boolean;
-};
-
-export type ReturnKind =
-  | "scalar"
-  | "array"
-  | "object"
-  | "tuple"
-  | "void"
-  | "unknown";
-
-export type ReturnShape = {
-  kind: ReturnKind;
-  entity?: string;
-  fields?: string[];
-  truncated?: boolean;
-  unknown: boolean;
-};
-
-export type MetaRecord = {
-  kind: "meta";
-  version: 2;
-  packRelease?: string;
-  consumer?: string;
-};
+import {
+  type MetaRecord,
+  type MapRecord,
+  type ProjectMap,
+  cmpStr,
+  sortMapRecords,
+  formatMapJsonl,
+  parseMapJsonl,
+} from "./map-store-records";
+export {
+  sortMapRecords,
+  formatMapJsonl,
+  parseMapJsonl,
+} from "./map-store-records";
+export type {
+  ParamShape,
+  ReturnKind,
+  ReturnShape,
+  MetaRecord,
+  FileRecord,
+  EntityRecord,
+  RepositoryRecord,
+  MethodRecord,
+  MapRecord,
+  ProjectMap,
+} from "./map-store-records";
+export { queryMap, summarizeMapRecords } from "./map-store-query";
+export type { MapQuery } from "./map-store-query";
 
 export type MapShardOptions = {
   sharded?: boolean;
@@ -37,145 +36,6 @@ export type MapShardOptions = {
 };
 
 export const DEFAULT_SHARD_THRESHOLD = 5000;
-
-export type FileRecord = {
-  kind: "file";
-  consumer: string;
-  file: string;
-  sha256: string;
-};
-
-export type EntityRecord = {
-  kind: "entity";
-  consumer: string;
-  file: string;
-  line: number;
-  name: string;
-  singular: string;
-  plural: string;
-  source: string;
-  fields: string[];
-  truncated?: boolean;
-};
-
-export type RepositoryRecord = {
-  kind: "repository";
-  consumer: string;
-  file: string;
-  line: number;
-  name: string;
-  owner?: string;
-  via?: string;
-};
-
-export type MethodRecord = {
-  kind: "method";
-  consumer: string;
-  file: string;
-  line: number;
-  container?: string;
-  name: string;
-  verb?: string;
-  owner?: string;
-  params: ParamShape[];
-  returns: ReturnShape;
-  // A framework calls the method by this name, so the project did not choose it.
-  framework?: boolean;
-};
-
-export type MapRecord =
-  | FileRecord
-  | EntityRecord
-  | RepositoryRecord
-  | MethodRecord;
-
-export type ProjectMap = {
-  meta: MetaRecord;
-  records: MapRecord[];
-};
-
-export type MapQuery = {
-  entity?: string;
-  container?: string;
-  verb?: string;
-  consumer?: string;
-  kind?: MapRecord["kind"];
-  file?: string;
-  name?: string;
-  limit?: number;
-};
-
-const cmpStr = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-
-function recordName(r: MapRecord): string {
-  return r.kind === "file" ? "" : r.name;
-}
-
-function recordLine(r: MapRecord): number {
-  return r.kind === "file" ? 0 : r.line;
-}
-
-function recordContainer(r: MapRecord): string {
-  return r.kind === "method" ? (r.container ?? "") : "";
-}
-
-export function sortMapRecords(records: readonly MapRecord[]): MapRecord[] {
-  return [...records].sort(
-    (a, b) =>
-      cmpStr(a.consumer, b.consumer) ||
-      cmpStr(a.kind, b.kind) ||
-      cmpStr(a.file, b.file) ||
-      cmpStr(recordName(a), recordName(b)) ||
-      recordLine(a) - recordLine(b) ||
-      cmpStr(recordContainer(a), recordContainer(b)),
-  );
-}
-
-export function formatMapJsonl(
-  meta: MetaRecord,
-  records: readonly MapRecord[],
-): string {
-  const lines = [JSON.stringify(meta)];
-  for (const rec of sortMapRecords(records)) {
-    lines.push(JSON.stringify(rec));
-  }
-  return lines.join("\n") + "\n";
-}
-
-export function parseMapJsonl(text: string): ProjectMap {
-  const lines = text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  if (!lines.length) throw Error("Empty project map");
-  const first = JSON.parse(lines[0]) as Partial<MetaRecord>;
-  if (!first || first.kind !== "meta" || first.version !== 2) {
-    throw Error("Unsupported project map header (expected version 2)");
-  }
-  const meta: MetaRecord = {
-    kind: "meta",
-    version: 2,
-    ...(typeof first.packRelease === "string"
-      ? { packRelease: first.packRelease }
-      : {}),
-    ...(typeof first.consumer === "string"
-      ? { consumer: first.consumer }
-      : {}),
-  };
-  const records: MapRecord[] = [];
-  for (let i = 1; i < lines.length; i++) {
-    const parsed = JSON.parse(lines[i]) as Partial<MapRecord>;
-    if (
-      !parsed ||
-      typeof parsed !== "object" ||
-      !["file", "entity", "repository", "method"].includes(String(parsed.kind))
-    ) {
-      throw Error("Invalid project map record at line " + (i + 1));
-    }
-    records.push(parsed as MapRecord);
-  }
-  return { meta, records };
-}
 
 export function defaultMapPath(root: string): string {
   return path.join(root, ".code-assist", "map.jsonl");
@@ -559,68 +419,4 @@ export function writeMapJsonl(
   const content = formatMapJsonl(meta, records);
   writeAtomicTextFile(filePath, content);
   return content;
-}
-
-export function queryMap(
-  records: readonly MapRecord[],
-  filter: MapQuery,
-): { total: number; results: MapRecord[] } {
-  const entity = filter.entity?.toLowerCase();
-  const container = filter.container?.toLowerCase();
-  const verb = filter.verb?.toLowerCase();
-  const file = filter.file;
-  const name = filter.name?.toLowerCase();
-  const matched: MapRecord[] = [];
-  for (const r of records) {
-    if (filter.consumer !== undefined && r.consumer !== filter.consumer) continue;
-    if (filter.kind && r.kind !== filter.kind) continue;
-    if (file && !r.file.includes(file)) continue;
-    if (entity) {
-      let ok = false;
-      if (r.kind === "entity") {
-        ok =
-          r.name.toLowerCase() === entity ||
-          r.singular.toLowerCase() === entity ||
-          r.plural.toLowerCase() === entity;
-      } else if (r.kind === "repository") {
-        ok = r.owner?.toLowerCase() === entity;
-      } else if (r.kind === "method") {
-        ok =
-          r.owner?.toLowerCase() === entity ||
-          r.returns.entity?.toLowerCase() === entity;
-      }
-      if (!ok) continue;
-    }
-    if (container) {
-      const ok =
-        (r.kind === "method" &&
-          !!r.container &&
-          r.container.toLowerCase().includes(container)) ||
-        (r.kind === "repository" && r.name.toLowerCase().includes(container));
-      if (!ok) continue;
-    }
-    if (verb) {
-      if (r.kind !== "method" || r.verb?.toLowerCase() !== verb) continue;
-    }
-    if (name) {
-      if (r.kind === "file" || !r.name.toLowerCase().includes(name)) continue;
-    }
-    matched.push(r);
-  }
-  const limit =
-    filter.limit !== undefined && filter.limit > 0
-      ? Math.min(filter.limit, 1000)
-      : 50;
-  return { total: matched.length, results: matched.slice(0, limit) };
-}
-
-export function summarizeMapRecords(records: readonly MapRecord[]) {
-  const counts = { total: records.length, files: 0, entities: 0, repositories: 0, methods: 0 };
-  for (const r of records) {
-    if (r.kind === "file") counts.files++;
-    else if (r.kind === "entity") counts.entities++;
-    else if (r.kind === "repository") counts.repositories++;
-    else if (r.kind === "method") counts.methods++;
-  }
-  return counts;
 }

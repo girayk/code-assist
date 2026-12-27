@@ -43,7 +43,8 @@ jobs:
         run: |
           CLI_BYTES=$(wc -c < plugins/claude/dist/cli.cjs)
           ENGINE_BYTES=$(wc -c < plugins/claude/dist/engine.cjs)
-          echo "cli.cjs=${CLI_BYTES} bytes, engine.cjs=${ENGINE_BYTES} bytes"
+          TYPESCRIPT_BYTES=$(wc -c < plugins/claude/dist/typescript.cjs)
+          echo "cli.cjs=${CLI_BYTES} bytes, engine.cjs=${ENGINE_BYTES} bytes, typescript.cjs=${TYPESCRIPT_BYTES} bytes"
           if [ "$CLI_BYTES" -ge 1572864 ]; then
             echo "::error::cli.cjs is ${CLI_BYTES} bytes (>= 1.5 MB). Keep TypeScript/engine imports inside engine.ts."
             exit 1
@@ -51,7 +52,7 @@ jobs:
           npx esbuild src/cli.ts --bundle --platform=node --target=node22 --external:./engine.cjs --metafile=.build/cli-meta.json --outfile=.build/cli-check.cjs
           node -e '
             const m = require("./.build/cli-meta.json");
-            const bad = Object.keys(m.inputs).filter((k) => k.includes("node_modules/typescript/") || k === "src/engine.ts" || k === "src/dts.ts" || k === "src/composition.ts" || k === "src/extra-checks.ts");
+            const bad = Object.keys(m.inputs).filter((k) => k.includes("node_modules/typescript/") || /^src\/(engine|dts|extra-checks)(-[a-z-]+)?\.ts$/.test(k) || /^src\/composition(-(?!schema\.)[a-z-]+)?\.ts$/.test(k));
             if (bad.length) {
               console.error("Forbidden import in cli.cjs:", bad);
               process.exit(1);
@@ -59,6 +60,17 @@ jobs:
           '
           echo "CLI_BYTES=$CLI_BYTES" >> "$GITHUB_ENV"
           echo "ENGINE_BYTES=$ENGINE_BYTES" >> "$GITHUB_ENV"
+          echo "TYPESCRIPT_BYTES=$TYPESCRIPT_BYTES" >> "$GITHUB_ENV"
+
+      - name: Enforce plugin files under 5 MiB
+        run: |
+          # Anthropic's plugin directory refuses a file of 5 MiB (5242880 bytes) or more.
+          LARGE=$(find plugins/claude -name node_modules -prune -o -type f -size +5242879c -printf '%p (%s bytes)\n')
+          if [ -n "$LARGE" ]; then
+            echo "$LARGE"
+            echo "::error::A file in plugins/claude is 5 MiB or larger."
+            exit 1
+          fi
 
       - name: Run full standard test suite
         run: node --test tests/*.test.cjs
@@ -111,6 +123,7 @@ jobs:
             echo "| --- | --- |"
             echo "| \`plugins/claude/dist/cli.cjs\` | ${CLI_BYTES:-unknown} bytes |"
             echo "| \`plugins/claude/dist/engine.cjs\` | ${ENGINE_BYTES:-unknown} bytes |"
+            echo "| \`plugins/claude/dist/typescript.cjs\` | ${TYPESCRIPT_BYTES:-unknown} bytes |"
           } >> "$GITHUB_STEP_SUMMARY"
 
   code-review-gates:

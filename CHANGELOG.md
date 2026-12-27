@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 ### Fixed
 - The installation guides name the command that enables the plugin. It is off after the installation, so the panel did not appear.
 
+### Changed
+- The plugin ships the TypeScript compiler as its own minified file, `dist/typescript.cjs`. `engine.cjs` shrinks from 12 MB to 2 MB, every shipped file is under 5 MiB (CI checks this), and the engine starts faster. `scripts/bundle.cjs` builds the bundles for `npm run build` and for the GitHub Action.
+- Large files in `src/` are split by responsibility, for example `pack.ts` into `pack-schema.ts`, `pack-selector.ts` and others. Only the place of the code changed. The original files export the same names.
+
 ## [0.1.0-pre.22] - 2026-12-26
 
 The first version that is published as a GitHub release. It uses the same packs as 0.1.0-pre.21 (`v2026.12.25`). The checks are unchanged.

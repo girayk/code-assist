@@ -16,6 +16,7 @@ const files = [
   "README.md",
   "dist/cli.cjs",
   "dist/engine.cjs",
+  "dist/typescript.cjs",
   "dist/integrity.json",
 ];
 const manifest = JSON.parse(

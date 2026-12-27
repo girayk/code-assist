@@ -128,4 +128,4 @@ A new schema key is released in the engine first and used by a published pack af
 
 ## 2026-12-22 — One reference for the pack schema
 
-[pack-reference.md](pack-reference.md) describes every key. A test compares it with the schema in `src/pack.ts`, so a new key cannot stay undocumented. The [pack contract](research/pack-contract.md) keeps the reasons and the evaluation design.
+[pack-reference.md](pack-reference.md) describes every key. A test compares it with the schema in `src/pack-schema.ts`, so a new key cannot stay undocumented. The [pack contract](research/pack-contract.md) keeps the reasons and the evaluation design.

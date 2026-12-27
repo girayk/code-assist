@@ -58,14 +58,10 @@ runs:
       run: |
         set -euo pipefail
         ACTION_DIR="${{ github.action_path }}"
-        if [ ! -f "$ACTION_DIR/plugins/claude/dist/cli.cjs" ] || [ ! -f "$ACTION_DIR/plugins/claude/dist/engine.cjs" ]; then
+        DIST="$ACTION_DIR/plugins/claude/dist"
+        if [ ! -f "$DIST/cli.cjs" ] || [ ! -f "$DIST/engine.cjs" ] || [ ! -f "$DIST/typescript.cjs" ]; then
           npm ci --prefix "$ACTION_DIR" --ignore-scripts
-          "$ACTION_DIR/node_modules/.bin/esbuild" "$ACTION_DIR/src/engine.ts" \
-            --bundle --platform=node --target=node22 \
-            --outfile="$ACTION_DIR/plugins/claude/dist/engine.cjs"
-          "$ACTION_DIR/node_modules/.bin/esbuild" "$ACTION_DIR/src/cli.ts" \
-            --bundle --platform=node --target=node22 --external:./engine.cjs \
-            --outfile="$ACTION_DIR/plugins/claude/dist/cli.cjs"
+          node "$ACTION_DIR/scripts/bundle.cjs"
         fi
 
     - name: Run code-assist
