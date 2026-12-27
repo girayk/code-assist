@@ -1,5 +1,6 @@
 # code-assist
 
+[![CI](https://github.com/girayk/code-assist/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/girayk/code-assist/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node.js >= 22.14](https://img.shields.io/badge/node-%3E%3D22.14-brightgreen.svg)](package.json)
 
