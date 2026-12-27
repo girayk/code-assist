@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## [Unreleased]
 
+### Fixed
+- The image and the two repository links in the plugin README work in an installed plugin and on the `plugin-claude` branch. They pointed to files outside the plugin folder, which only `main` has.
+
 ## [1.0.0-pre.1] - 2026-12-27
 
 The first pre-release of 1.0.0. It includes 0.1.0-pre.23, which has no GitHub release. It uses the same packs as 0.1.0-pre.22 (`v2026.12.25`), and the checks are unchanged.

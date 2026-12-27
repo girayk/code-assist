@@ -4,7 +4,7 @@
 
 `code-assist` checks Claude Code's JavaScript and TypeScript edits *before* they are written to disk, bound to the exact library versions in your lockfile — offline, deterministically, and with zero extra LLM calls.
 
-![code-assist interactive panel in Claude Code](../../docs/assets/panel-demo.gif)
+![code-assist interactive panel in Claude Code](https://raw.githubusercontent.com/girayk/code-assist/main/docs/assets/panel-demo.gif)
 
 ---
 
@@ -121,4 +121,4 @@ Separate projects (for example a Next.js repo and a NestJS repo) stay strictly i
 
 ---
 
-Supported packs, pinned versions, and rule lists live in [girayk/code-assist-packs](https://github.com/girayk/code-assist-packs). See the [main README](../../README.md) and [engine guide](../../engine.md) for more details.
+Supported packs, pinned versions, and rule lists live in [girayk/code-assist-packs](https://github.com/girayk/code-assist-packs). See the [main README](https://github.com/girayk/code-assist/blob/main/README.md) and [engine guide](https://github.com/girayk/code-assist/blob/main/engine.md) for more details.
