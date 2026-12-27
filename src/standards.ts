@@ -8,10 +8,20 @@ import {
   DEFAULT_CANONICAL_VERBS,
   DEFAULT_FORBIDDEN_VERBS,
   DEFAULT_PREPOSITIONS,
-  emptyPolicy,
   type Policy,
 } from "./policy";
-import type { Pack } from "./pack";
+import {
+  splitCamelCase,
+  singularize,
+  pluralize,
+  UNSURE_PLURAL,
+  capitalize,
+  entityStem,
+  normalizeEntityKey,
+  startsWithWords,
+} from "./standards-words";
+export { splitCamelCase } from "./standards-words";
+export { standardsBlindSpot, draftPolicy } from "./standards-policy";
 
 export type StandardRuleId =
   | "POLICY-OWNER-001"
@@ -70,88 +80,6 @@ const TECH_TOKENS = new Set([
   "count",
   "total",
 ]);
-
-export function splitCamelCase(name: string): string[] {
-  if (!name) return [];
-  return name
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
-    .split(/[^a-zA-Z0-9]+/)
-    .filter(Boolean)
-    .map((t) => t.toLowerCase());
-}
-
-function singularize(word: string, reverseIrregular: Map<string, string>): string {
-  const lower = word.toLowerCase();
-  const irr = reverseIrregular.get(lower);
-  if (irr) return irr;
-  if (lower.endsWith("ies") && lower.length > 3) return lower.slice(0, -3) + "y";
-  if (
-    (lower.endsWith("ses") ||
-      lower.endsWith("xes") ||
-      lower.endsWith("zes") ||
-      lower.endsWith("ches") ||
-      lower.endsWith("shes")) &&
-    lower.length > 3
-  ) {
-    return lower.slice(0, -2);
-  }
-  if (
-    lower.endsWith("s") &&
-    !lower.endsWith("ss") &&
-    !lower.endsWith("us") &&
-    !lower.endsWith("is") &&
-    lower.length > 1
-  ) {
-    return lower.slice(0, -1);
-  }
-  return lower;
-}
-
-function pluralize(word: string, irregular: Record<string, string>): string {
-  const lower = word.toLowerCase();
-  if (irregular[lower]) return irregular[lower].toLowerCase();
-  if (lower.endsWith("y") && !/[aeiou]y$/i.test(lower) && lower.length > 1) {
-    return lower.slice(0, -1) + "ies";
-  }
-  if (
-    lower.endsWith("s") ||
-    lower.endsWith("x") ||
-    lower.endsWith("z") ||
-    lower.endsWith("ch") ||
-    lower.endsWith("sh")
-  ) {
-    return lower + "es";
-  }
-  return lower + "s";
-}
-
-// Words without a plural, or with one that the rules above do not know.
-const UNSURE_PLURAL =
-  /(is|f|fe|o|ility)$|^(child|person|man|woman|foot|tooth|mouse|data|metadata|info|information|feedback|media|news|series|equipment|software|hardware|content|history|inventory)$/;
-
-function capitalize(word: string): string {
-  return word ? word[0].toUpperCase() + word.slice(1) : word;
-}
-
-// "UserDto" without the ending "Dto" that the policy names
-function entityStem(raw: string, policy: Policy): string {
-  const ending = policy.map?.entitySuffixes?.find(
-    (x) => raw.endsWith(x) && raw.length > x.length,
-  );
-  return ending ? raw.slice(0, -ending.length) : raw;
-}
-
-function normalizeEntityKey(
-  raw: string,
-  reverseIrregular: Map<string, string>,
-  policy: Policy,
-): string {
-  return singularize(entityStem(raw, policy), reverseIrregular);
-}
-
-const startsWithWords = (words: readonly string[], start: readonly string[]) =>
-  start.every((word, i) => words[i] === word);
 
 function inScope(
   method: MethodRecord,
@@ -640,89 +568,6 @@ export function findReuseHints(
     });
   }
   return hints;
-}
-
-// Says when a standard is on but the policy does not say what it applies to.
-export function standardsBlindSpot(
-  packs: readonly Pack[],
-  policy: Policy | undefined,
-): string[] {
-  const std = policy?.standards;
-  if (!std) return [];
-  const on = (level: string | undefined) => !!level && level !== "off";
-  const notes: string[] = [];
-  for (const key of ["naming", "vocabulary"] as const)
-    if (on(std[key]) && !policy.scope?.[key].length)
-      notes.push(
-        `standards.${key} is on but checks nothing: scope.${key} of .code-assist/policy.json is empty. Name the last word of the class names it applies to, for example ["service"], or "function".`,
-      );
-  if (
-    on(std.ownerReturn) &&
-    !policy.map?.repositorySuffixes?.length &&
-    !packs.some((p) => p.rawSql?.some((r) => r.repositoryBases?.length))
-  )
-    notes.push(
-      "standards.ownerReturn is on but checks nothing: no pack of this project describes a repository class. Name the ending of your repository classes in map.repositorySuffixes of .code-assist/policy.json.",
-    );
-  return notes;
-}
-
-const lastWord = (name: string) => /[A-Z][a-z0-9]*$/.exec(name)?.[0];
-
-// A first policy from what the project map shows. The owner reviews the file.
-export function draftPolicy(records: readonly MapRecord[] = []): Policy {
-  const entities = records.filter((r) => r.kind === "entity");
-  const repos = records.filter((r) => r.kind === "repository");
-  const methods = records.filter((r) => r.kind === "method");
-  const names = new Set(entities.map((e) => e.name));
-  const count = (list: readonly (string | undefined)[], least: number) => {
-    const seen = new Map<string, number>();
-    for (const x of list) if (x) seen.set(x, (seen.get(x) ?? 0) + 1);
-    return [...seen]
-      .filter(([, n]) => n >= least)
-      .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
-      .map(([x]) => x);
-  };
-  const repositorySuffixes = count(
-    repos.map((r) => lastWord(r.name)),
-    2,
-  );
-  const entityFileSuffixes = count(
-    entities
-      .filter((e) => e.source !== "convention")
-      .map((e) => /[^/](\.[a-z][a-z0-9-]*)\.[cm]?[jt]sx?$/i.exec(e.file)?.[1]),
-    2,
-  );
-  const returned = new Set(methods.flatMap((m) => m.returns.entity ?? []));
-  const entitySuffixes = count(
-    [...returned].map((name) => {
-      const end = lastWord(name);
-      return end && names.has(name.slice(0, -end.length)) ? end : undefined;
-    }),
-    2,
-  );
-  // The class kinds with the most methods that the project names itself
-  const kinds = new Map<string, Set<string>>();
-  for (const m of methods) {
-    const end = m.container && !m.framework && lastWord(m.container);
-    if (!end || end === m.container || names.has(m.container!)) continue;
-    kinds.set(end, (kinds.get(end) ?? new Set()).add(m.file + m.container));
-  }
-  const scope = count(
-    [...kinds].flatMap(([end, classes]) => [...classes].map(() => end)),
-    3,
-  )
-    .slice(0, 3)
-    .map((x) => x.toLowerCase());
-  const map = {
-    ...(entityFileSuffixes.length ? { entityFileSuffixes } : {}),
-    ...(repositorySuffixes.length ? { repositorySuffixes } : {}),
-    ...(entitySuffixes.length ? { entitySuffixes } : {}),
-  };
-  return emptyPolicy(
-    entities.map((e) => e.singular),
-    { scope, ...(Object.keys(map).length ? { map } : {}) },
-  );
 }
 
 export function diffStandardFindings(
