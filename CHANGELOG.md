@@ -2,13 +2,13 @@
 
 All notable changes to `code-assist` are documented in this file.
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The `0.1.0-pre.N` versions are pre-releases of 0.1.0. [Releasing](docs/RELEASING.md) explains how a version reaches users. Rule and best-practice changes are in the [pack changelog](https://github.com/girayk/code-assist-packs/blob/main/CHANGELOG.md).
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions with `-pre.N` are pre-releases. There is no stable 0.1.0: the version after `0.1.0-pre.23` is `1.0.0-pre.1`. [Releasing](docs/RELEASING.md) explains how a version reaches users. Rule and best-practice changes are in the [pack changelog](https://github.com/girayk/code-assist-packs/blob/main/CHANGELOG.md).
 
 ## [Unreleased]
 
-## [0.1.0-pre.23] - 2026-12-27
+## [1.0.0-pre.1] - 2026-12-27
 
-It uses the same packs as 0.1.0-pre.22 (`v2026.12.25`). The checks are unchanged.
+The first pre-release of 1.0.0. It includes 0.1.0-pre.23, which has no GitHub release. It uses the same packs as 0.1.0-pre.22 (`v2026.12.25`), and the checks are unchanged.
 
 ### Fixed
 - The installation guides name the command that enables the plugin. It is off after the installation, so the panel did not appear.

@@ -1,6 +1,6 @@
 {
   "name": "code-assist",
-  "version": "0.1.0-pre.23",
+  "version": "1.0.0-pre.1",
   "description": "Deterministic, offline framework and architecture guardrails for AI coding agents (JS/TS).",
   "license": "MIT",
   "homepage": "https://github.com/girayk/code-assist#readme",
