@@ -17,7 +17,7 @@ The first version that is published as a GitHub release. It uses the same packs 
 
 ### Changed
 - `npm test` passes with the whole pack catalog in `packs/`. `scripts/bundled-packs.json` lists the packs that the plugin ships, and the build and the generated fixtures use this list. The plugin contains the same packs as before.
-- The `CI` and `Framework suites` workflows are enabled. The nightly run also tests the whole catalog (`npm run test:catalog`).
+- The `CI` and `Framework suites` workflows are enabled, and `CI` can also be started by hand. The nightly run also tests the whole catalog (`npm run test:catalog`).
 - A `v*` tag creates a GitHub release with the notes of this file. A version with a suffix such as `-pre.22` becomes a pre-release.
 - The plugin and its marketplace entry have keywords, and the plugin names its homepage and repository.
 
