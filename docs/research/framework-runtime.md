@@ -33,7 +33,7 @@ The earlier check treated a direct alias to a request-scoped class as a static g
 | Static class, alias or factory reaching a scoped dependency through an imported reader | Startup rejects the registration | Trace resolved dependency edges after collecting all modules |
 | Factory or class explicitly registered with request scope | Starts successfully | Accept |
 
-The correction uses [pack-local scope selection](../../packs/npm/@nestjs/core/v12/pack.json) and the existing [registration graph](../../src/scope.ts). A missing identity, an unconfirmed export or a structural cycle alone cannot establish this failure. Dynamic scopes and unobserved runtime mutation remain open.
+The correction uses [pack-local scope selection](https://github.com/girayk/code-assist-packs/blob/main/npm/@nestjs/core/v12/pack.json) and the existing [registration graph](../../src/scope.ts). A missing identity, an unconfirmed export or a structural cycle alone cannot establish this failure. Dynamic scopes and unobserved runtime mutation remain open.
 
 ### Other controls
 

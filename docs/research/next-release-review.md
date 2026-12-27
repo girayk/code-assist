@@ -2,7 +2,7 @@
 
 2026-12-17 · [Decision review](decision-review.md) · [Coverage and remaining work](framework-inventory/nextjs-coverage.md)
 
-These are exact locked versions. The [pack](../../packs/npm/next/v16/pack.json) has 47 rule IDs. The matrix describes permission to block a comparable new violation within a proven case. A rule with no candidate adds no evaluation. An inconclusive result cannot clear an earlier violation.
+These are exact locked versions. The [pack](https://github.com/girayk/code-assist-packs/blob/main/npm/next/v16/pack.json) has 47 rule IDs. The matrix describes permission to block a comparable new violation within a proven case. A rule with no candidate adds no evaluation. An inconclusive result cannot clear an earlier violation.
 
 | Release | Can block | Advice only | Does not apply | Total |
 | --- | ---: | ---: | ---: | ---: |

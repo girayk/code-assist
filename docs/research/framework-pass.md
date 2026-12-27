@@ -36,7 +36,7 @@ The [synthetic preflight measurement](../../scripts/measure.cjs) used one first 
 
 ## Configuration and deployment
 
-The Next.js 16.5.2 [configuration loader](https://github.com/vercel/next.js/blob/v16.5.2/packages/next/src/server/config.ts) and [eight production builds](../../tests/framework/next.cjs) establish four narrow checks. The independent [Next.js pack](../../packs/npm/next/v16/pack.json) selects the fields and constraints. The engine never runs user configuration.
+The Next.js 16.5.2 [configuration loader](https://github.com/vercel/next.js/blob/v16.5.2/packages/next/src/server/config.ts) and [eight production builds](../../tests/framework/next.cjs) establish four narrow checks. The independent [Next.js pack](https://github.com/girayk/code-assist-packs/blob/main/npm/next/v16/pack.json) selects the fields and constraints. The engine never runs user configuration.
 
 | Rule | Concrete failure | Passing control |
 | --- | --- | --- |

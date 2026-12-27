@@ -62,7 +62,7 @@ npm run package          # build .build/code-assist.zip
 npm run index            # generate .build/packs-index.json
 ```
 
-`npm test` and `npm run test:decisions` currently pass only with the bundled packs in `packs/`, not with the full catalog. See [README.md](README.md#develop-locally).
+`npm test` covers the packs that the plugin ships ([`scripts/bundled-packs.json`](scripts/bundled-packs.json)), `npm run test:catalog` covers all of them. See [README.md](README.md#develop-locally).
 
 Optional isolated framework/adapter suites (see [README.md](README.md#develop-locally)):
 

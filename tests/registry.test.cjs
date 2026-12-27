@@ -253,6 +253,68 @@ test("sync rejects bad index digest, tampered download, and non-https remote URL
   );
 });
 
+test("sync reads a public file without a token that GitHub rejects", async (t) => {
+  const tmp = makeTemp(t);
+  const base = "https://raw.githubusercontent.com/acme/packs/v1";
+  const packText = fs.readFileSync("packs/npm/@sveltejs/kit/v3/pack.json", "utf8");
+  const file = "npm/@sveltejs/kit/v3/pack.json";
+  const pack = loadPackEntries("packs").find((e) => e.dir + "/pack.json" === file).pack;
+  const indexText = JSON.stringify({
+    indexFormat: 1,
+    packFormat: 1,
+    minEngineVersion: "0.1.0",
+    release: "v1",
+    commit: "a".repeat(40),
+    packs: [
+      {
+        name: pack.name,
+        ecosystem: "npm",
+        dependency: pack.dependency,
+        line: "v3",
+        version: pack.version,
+        releases: [],
+        requires: pack.requires,
+        pathExtensions: [...(pack.files?.pathExtensions ?? [])].sort(),
+        documents: [],
+        path: "npm/@sveltejs/kit/v3",
+        files: { [file]: hash(packText) },
+      },
+    ],
+  });
+  fs.writeFileSync(
+    path.join(tmp, "package.json"),
+    JSON.stringify({ dependencies: { "@sveltejs/kit": pack.version } }),
+  );
+  const real = { fetch: globalThis.fetch, token: process.env.GH_TOKEN };
+  t.after(() => {
+    globalThis.fetch = real.fetch;
+    if (real.token === undefined) delete process.env.GH_TOKEN;
+    else process.env.GH_TOKEN = real.token;
+  });
+  process.env.GH_TOKEN = "expired";
+  let rejected = 0;
+  let served = { [base + "/" + file]: packText };
+  globalThis.fetch = async (input, init) => {
+    if (init?.headers?.Authorization) {
+      rejected++;
+      return new Response("", { status: 404 });
+    }
+    const url = String(input);
+    const text = url.endsWith("/index.json") ? indexText : served[url];
+    return new Response(text ?? "", { status: text === undefined ? 404 : 200 });
+  };
+  const options = { root: tmp, baseUrl: base, release: "v1", indexSha256: hash(indexText) };
+  const result = await syncPacks({ ...options, cacheDir: path.join(tmp, "a") });
+  assert.deepEqual(result.downloaded, [pack.name]);
+  assert.equal(rejected, 2);
+  // A file that does not exist still fails.
+  served = {};
+  await assert.rejects(
+    syncPacks({ ...options, cacheDir: path.join(tmp, "b") }),
+    /HTTP 404/,
+  );
+});
+
 test("cli sync and check work end-to-end with external registry cache", async (t) => {
   const tmp = makeTemp(t);
   const indexFile = path.join(tmp, "index.json");

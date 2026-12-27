@@ -32,6 +32,9 @@ jobs:
           - name: Adapter integrations
             install: npm ci --prefix tests/integrations --ignore-scripts
             command: npm run test:integrations
+          - name: Full pack catalog
+            install: "true"
+            command: CODE_ASSIST_PACKS=packs npm run test:catalog
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7

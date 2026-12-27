@@ -1,8 +1,8 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { loadPacks, parsePack } = require("../.build/pack");
+const { parsePack } = require("../.build/pack");
 const { analyze, compare } = require("../.build/engine");
-const packs = loadPacks("packs");
+const packs = require("./bundled-packs.cjs");
 function run(active, files, override = {}) {
   const deps = Object.assign(
     {},

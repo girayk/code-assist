@@ -33,7 +33,7 @@
 AI coding agents write code fast — and they make the same frustrating mistakes over and over:
 
 - **Wrong library version:** Your agent remembers an API from last year (or next year's docs) and uses something that was removed, renamed, or changed in the exact version you actually have installed.
-- **Silent runtime footguns:** Code compiles cleanly, TypeScript stays happy, and then it breaks in production — a Redis pipeline without `.exec()`, a `db.delete(users)` without `.where()`, a leaked `pool.connect()` without `.release()`, an unawaited `user.click()`, or a NestJS provider that was never registered in its module.
+- **Silent runtime footguns:** Code compiles cleanly, TypeScript stays happy, and then it breaks in production — a Redis pipeline without `.exec()`, a leaked `pool.connect()` without `.release()`, an unawaited `user.click()`, or a NestJS provider that was never registered in its module.
 - **Reinventing the wheel:** Because the agent cannot see your whole repo at once, it writes a duplicate helper or drops raw SQL (`em.execute()`, `sql.raw()`) into a service instead of extending the repository method you already have.
 - **Inconsistent naming & boundaries:** One file says `fetchAccount`, the next says `getUser`, another returns an `Order` from `UserRepository`.
 - **Noisy linters & AI reviewers:** Most tools either slow you down with another LLM call, block you on pre-existing tech debt, or raise false alarms whenever code is dynamic.
@@ -66,7 +66,6 @@ await client.query("SELECT 1");            // pg: the client is already closed
 
 // Warned: runs, but probably not what you want
 redis.multi().set("k", "v");               // missing .exec() — commands are never sent
-await db.delete(users);                    // missing .where() — deletes the whole table
 const conn = await pool.connect();         // missing conn.release() — leaks a DB connection
 user.click(submitButton);                  // missing await on async user-event action
 sql.raw(`LIMIT ${limit}`);                 // dynamic interpolation bypasses parameter binding
@@ -112,7 +111,7 @@ Run the exact same checks in CI on every pull request:
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: girayk/code-assist@main # pin a commit until the first tagged release
+- uses: girayk/code-assist@main # or pin a release tag
   with:
     mode: check # check | analyze | staged
 ```
@@ -187,7 +186,7 @@ npm run validate         # strict Claude Code plugin validation (requires claude
 npm run package          # build .build/code-assist.zip
 ```
 
-`npm test` and `npm run test:decisions` currently pass only when `packs/` holds the packs that the plugin bundles (the pack folders under `plugins/claude/packs` on the `plugin-claude` branch, taken at their current version from `code-assist-packs`). With the full catalog in `packs/`, some of their tests fail, because the fixtures do not cover the other packs ([known pitfalls](docs/AGENT-CONTINUITY.md#4-known-pitfalls--do-not-repeat-these-mistakes), item 26). `npm run test:catalog` reads the full catalog from `CODE_ASSIST_PACKS` (default `.build/code-assist-packs`).
+`packs/` holds the whole catalog. The plugin ships only the packs in [`scripts/bundled-packs.json`](scripts/bundled-packs.json), and the fixtures of `npm test` and `npm run test:decisions` describe these. `npm run test:catalog` tests every pack; it reads the catalog from `CODE_ASSIST_PACKS` (default `.build/code-assist-packs`).
 
 Optional isolated suites (real framework fixtures with `--ignore-scripts`, zero user projects):
 
@@ -210,7 +209,7 @@ packs/            # Gitignored local checkout of code-assist-packs (shared by al
 scripts/          # Distribution builder, archive bundler, version bumper, index generator, smoke/measure scripts
 tests/            # Standard, decision, registry, lockfile, hook, panel, map/policy, and framework suites
 docs/             # Architecture docs, specs, and evidence tables (see docs/README.md)
-.github/          # Release automation, PR template, Dependabot; the CI and nightly framework suite workflows are disabled for now (see ROADMAP.md)
+.github/          # CI, nightly framework suites, release automation, issue and PR templates, Dependabot
 ```
 
 ## Documentation

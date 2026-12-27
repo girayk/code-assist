@@ -44,29 +44,35 @@ Users install the plugin from the `plugin-claude` branch, which contains only th
    npm run validate
    ```
 
-4. Commit and push `main`.
-5. Publish the `plugin-claude` branch.
-   - When the CI workflow is enabled, a green push to `main` does this (`publish-claude-plugin` in [ci.yml](../.github/workflows/ci.yml)).
-   - When it is disabled, publish the archive from step 3 by hand:
+4. Commit and push `main`. A green CI run publishes the `plugin-claude` branch (`publish-claude-plugin` in [ci.yml](../.github/workflows/ci.yml)).
+5. Tag the commit on `main` and push the tag:
 
    ```sh
-   STAGE=$(mktemp -d)
-   git fetch origin plugin-claude
-   git worktree add --detach "$STAGE" origin/plugin-claude
-   rm -rf "$STAGE/plugins/claude"
-   mkdir -p "$STAGE/plugins/claude"
-   unzip -q .build/code-assist.zip -d "$STAGE/plugins/claude"
-   git -C "$STAGE" add plugins/claude
-   git -C "$STAGE" commit -m "Build plugins/claude from $(git rev-parse --short HEAD)"
-   git -C "$STAGE" push origin HEAD:plugin-claude
-   git worktree remove "$STAGE"
+   git tag -a vX.Y.Z-pre.N -m "code-assist X.Y.Z-pre.N"
+   git push origin vX.Y.Z-pre.N
    ```
 
+   The tag starts [release.yml](../.github/workflows/release.yml). It tests, packages and creates a GitHub release with `code-assist.zip`, `SHA256SUMS.txt` and the notes from `CHANGELOG.md`. The tag must match the version in `package.json` and `plugin.json`. A version with a suffix (`-pre.N`) becomes a GitHub pre-release.
 6. Update an installed plugin with `claude plugin marketplace update code-assist` and `claude plugin update code-assist@code-assist`, and check its version.
 
-A `v*` tag starts [release.yml](../.github/workflows/release.yml). It tests, packages and creates a GitHub release with `code-assist.zip` and `SHA256SUMS.txt`. The tag must match the version in `package.json` and `plugin.json`. Installing the plugin does not need a tag. The GitHub Action needs one before its documentation can name a version. Do not tag yet: this workflow and CI run `npm test` with the full pack catalog, and the test fixtures cover only a smaller checkout ([known pitfalls](AGENT-CONTINUITY.md#4-known-pitfalls--do-not-repeat-these-mistakes)).
+Installing the plugin does not need a tag. The GitHub Action uses the tag as its version (`uses: girayk/code-assist@vX.Y.Z-pre.N`).
 
-The archive also contains the packs of the local `packs/` checkout. They are used only by a project without `.code-assist/packs-lock.json` and without a `registry` setting. `init` downloads the latest signed packs instead.
+If GitHub Actions is not available, publish the archive from step 3 by hand:
+
+```sh
+STAGE=$(mktemp -d)
+git fetch origin plugin-claude
+git worktree add --detach "$STAGE" origin/plugin-claude
+rm -rf "$STAGE/plugins/claude"
+mkdir -p "$STAGE/plugins/claude"
+unzip -q .build/code-assist.zip -d "$STAGE/plugins/claude"
+git -C "$STAGE" add plugins/claude
+git -C "$STAGE" commit -m "Build plugins/claude from $(git rev-parse --short HEAD)"
+git -C "$STAGE" push origin HEAD:plugin-claude
+git worktree remove "$STAGE"
+```
+
+The archive also contains the packs that [`scripts/bundled-packs.json`](../scripts/bundled-packs.json) lists, taken from the local `packs/` checkout. They are used only by a project without `.code-assist/packs-lock.json` and without a `registry` setting. `init` downloads the latest signed packs instead.
 
 ## Packs
 

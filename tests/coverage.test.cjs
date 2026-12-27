@@ -66,7 +66,7 @@ for (const [name, expected] of [
             pack ===
             "[" +
             p.name +
-            "](../../../packs/" +
+            "](https://github.com/girayk/code-assist-packs/blob/main/" +
             packLocation(p) +
             "/pack.json)",
         );

@@ -10,9 +10,9 @@ The initial pilot used two independent documents, six checks and 34 tests. The e
 
 | Pack | Checks | Tested boundary |
 | --- | ---: | --- |
-| [NestJS](../../packs/npm/@nestjs/core/v12/pack.json) | 11 | Three prohibited import categories, five invalid collection positions, invalid factory input, missing visible registration and direct self-dependency |
-| [Next.js](../../packs/npm/next/v16/pack.json) | 10 | App ownership, Pages export pairing, conflicting metadata exports, three dynamic segment checks, remote image dimensions and three custom route configuration checks |
-| [Nest GraphQL](../../packs/npm/@nestjs/graphql/v14/pack.json) | 3 | Enum name, union name and member factory shape at supported top-level calls |
+| [NestJS](https://github.com/girayk/code-assist-packs/blob/main/npm/@nestjs/core/v12/pack.json) | 11 | Three prohibited import categories, five invalid collection positions, invalid factory input, missing visible registration and direct self-dependency |
+| [Next.js](https://github.com/girayk/code-assist-packs/blob/main/npm/next/v16/pack.json) | 10 | App ownership, Pages export pairing, conflicting metadata exports, three dynamic segment checks, remote image dimensions and three custom route configuration checks |
+| [Nest GraphQL](https://github.com/girayk/code-assist-packs/blob/main/npm/@nestjs/graphql/v14/pack.json) | 3 | Enum name, union name and member factory shape at supported top-level calls |
 | Other 22 documents | 0 | Evidence including integration sites, project hints, threshold units and default SvelteKit route roles |
 
 The [coverage fixture](../../tests/coverage.test.cjs) binds all documents together and reaches every rule with intentional violations. It reconciles feature keys, linked sources and witnesses. The [site suite](../../tests/sites.test.cjs) tests origins and mismatched releases separately. Interface evidence is type-only. A type annotation cannot authorize a runtime finding. Selector-generated cases validate the mapping machinery. The [registration](../../tests/registrations.test.cjs), [field](../../tests/fields.test.cjs), [file](../../tests/files.test.cjs) and [manifest](../../tests/manifest.test.cjs) cases additionally use hand-written inputs.

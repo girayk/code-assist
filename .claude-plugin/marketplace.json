@@ -9,13 +9,24 @@
     {
       "name": "code-assist",
       "description": "Checks proposed JS/TS edits against lockfile-bound framework packs, project map, and opt-in workspace standards.",
-      "version": "0.1.0-pre.21",
+      "version": "0.1.0-pre.22",
       "author": {
         "name": "code-assist contributors"
       },
       "homepage": "https://github.com/girayk/code-assist",
       "repository": "https://github.com/girayk/code-assist",
       "license": "MIT",
+      "keywords": [
+        "static-analysis",
+        "guardrails",
+        "typescript",
+        "javascript",
+        "code-quality",
+        "architecture",
+        "nestjs",
+        "nextjs",
+        "react"
+      ],
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/girayk/code-assist.git",

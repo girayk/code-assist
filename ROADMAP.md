@@ -5,9 +5,8 @@ This roadmap tracks upcoming capabilities for `code-assist`. Finished work is in
 ## Distribution & launch
 
 - **Latest packs:** Mark the newest pack release as latest once no user has an engine that rejects it ([release guide](docs/RELEASING.md)).
-- **Automation:** Make the test fixtures independent of the catalog size and enable the CI workflows again.
 - **Compatibility check:** Enforce `minEngineVersion` from the pack index and skip only the pack that is too new.
-- **Public launch:** `code-assist-packs` is public with signed releases. The launch of `code-assist` consists of public visibility, `main` branch protection, and the first tagged release (`v0.1.0`). *(Production Ed25519 signing key is published and embedded in `src/registry.ts`.)*
+- **Public launch:** `code-assist-packs` is public with signed releases. `code-assist` has tagged pre-releases. Its launch consists of public visibility, `main` branch protection, and the first stable release (`v0.1.0`). *(Production Ed25519 signing key is published and embedded in `src/registry.ts`.)*
 
 ## Multi-agent adapters (`plugins/`)
 
