@@ -17,8 +17,8 @@ import { collections } from "./collections";
 import { describe } from "./shape";
 import { declareFileChecks, mapFiles } from "./routes";
 import { Pack, FileMap } from "./pack";
-import { configExport, unwrapConfig } from "./owners-config";
-import { layoutTrees } from "./owners-layout";
+import { configExport, unwrapConfig } from "./owners/config";
+import { layoutTrees } from "./owners/layout";
 
 type FieldContract = Extract<
   NonNullable<FileMap["settingContracts"]>[number],

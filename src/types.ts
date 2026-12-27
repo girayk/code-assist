@@ -1,20 +1,20 @@
 import ts from "typescript";
 import type { ParamShape, ReturnShape } from "./map-store";
-import { SCALAR_NAMES, NON_ENTITY_NAMES, holdsList } from "./types-wrappers";
+import { SCALAR_NAMES, NON_ENTITY_NAMES, holdsList } from "./types/wrappers";
 import {
   capFields,
   propNameText,
   resolveTypeSymbol,
   extractFieldsFromDeclaration,
-} from "./types-fields";
-import { unwrapTypeNodeShape, unwrapCheckerType } from "./types-unwrap";
-export { declareWrappers } from "./types-wrappers";
-export type { TypeWrappers } from "./types-wrappers";
+} from "./types/fields";
+import { unwrapTypeNodeShape, unwrapCheckerType } from "./types/unwrap";
+export { declareWrappers } from "./types/wrappers";
+export type { TypeWrappers } from "./types/wrappers";
 export {
   extractObjectKeysFromExpr,
   extractFieldsFromFactoryCall,
   extractFieldsFromDeclaration,
-} from "./types-fields";
+} from "./types/fields";
 
 const MAX_TYPE_LEN = 80;
 

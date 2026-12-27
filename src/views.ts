@@ -20,13 +20,13 @@ import {
   dropped,
   ending,
   refusedUses,
-} from "./views-server";
+} from "./views/server";
 export {
   ending,
   serverComponents,
   refusedUses,
   checkServerModules,
-} from "./views-server";
+} from "./views/server";
 
 export function planView(
   c: Context,

@@ -74,7 +74,7 @@ import {
   state,
   target,
 } from "./workspace";
-import { summarize, gapSummary, switchedOff, brief } from "./cli-summary";
+import { summarize, gapSummary, switchedOff, brief } from "./cli/summary";
 
 const output = (x: unknown) =>
   process.stdout.write(JSON.stringify(x, null, 2) + "\n");

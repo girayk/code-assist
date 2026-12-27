@@ -4,9 +4,9 @@ import { Context } from "./model";
 import { construction } from "./participants";
 import { compatibilityGuarded } from "./guards";
 import { matchMemberPattern } from "./pack";
-import { type Check, checkWhenArg } from "./fields-condition";
-import { predicate } from "./fields-predicate";
-import { type ArgumentContract, argumentResult } from "./fields-argument";
+import { type Check, checkWhenArg } from "./fields/condition";
+import { predicate } from "./fields/predicate";
+import { type ArgumentContract, argumentResult } from "./fields/argument";
 import {
   isEvaluableCall,
   projectMember,
@@ -15,9 +15,9 @@ import {
   applicationSite,
   chainedSite,
   isInside,
-} from "./fields-call-site";
-export { builtinName } from "./fields-instance-of";
-export { receiverModified } from "./fields-call-site";
+} from "./fields/call-site";
+export { builtinName } from "./fields/instance-of";
+export { receiverModified } from "./fields/call-site";
 
 // Keep only the final write for each property. A dynamic spread hides earlier writes.
 export function attributes(

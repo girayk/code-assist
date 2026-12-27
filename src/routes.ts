@@ -22,9 +22,9 @@ import {
   constraints,
   planConsistentNames,
   segmentFacts,
-} from "./routes-parameters";
-import { hookBranches, invalidHook } from "./routes-hooks";
-import { type Branch, planBranches } from "./routes-branches";
+} from "./routes/parameters";
+import { hookBranches, invalidHook } from "./routes/hooks";
+import { type Branch, planBranches } from "./routes/branches";
 
 export function declareFileChecks(c: Context, mapping: FileMap) {
   const views = mapping.views;

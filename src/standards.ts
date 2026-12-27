@@ -19,9 +19,9 @@ import {
   entityStem,
   normalizeEntityKey,
   startsWithWords,
-} from "./standards-words";
-export { splitCamelCase } from "./standards-words";
-export { standardsBlindSpot, draftPolicy } from "./standards-policy";
+} from "./standards/words";
+export { splitCamelCase } from "./standards/words";
+export { standardsBlindSpot, draftPolicy } from "./standards/policy";
 
 export type StandardRuleId =
   | "POLICY-OWNER-001"

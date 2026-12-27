@@ -8,14 +8,14 @@ import {
   unwrapConstExpr,
   unwrapImportExpr,
   readMetadataArray,
-} from "./features-expressions";
+} from "./features/expressions";
 import {
   type FeatureBinding,
   tokenIdentity,
   customToken,
   mayMatch,
   extractRegistered,
-} from "./features-tokens";
+} from "./features/tokens";
 
 type ModuleNode = {
   cls: ts.ClassDeclaration;

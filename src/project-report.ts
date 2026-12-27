@@ -5,7 +5,7 @@ import path from "node:path";
 import type { Evaluation, Finding, Outcome, Report } from "./model";
 import { rules, type Pack } from "./pack";
 import type { Omitted } from "./workspace";
-import { explainCause } from "./project-report-causes";
+import { explainCause } from "./project-report/causes";
 import {
   number,
   count,
@@ -16,8 +16,8 @@ import {
   cell,
   fold,
   table,
-} from "./project-report-format";
-export { explainCause } from "./project-report-causes";
+} from "./project-report/format";
+export { explainCause } from "./project-report/causes";
 
 const NAMES: Record<Outcome, string> = {
   violation: "Failed",

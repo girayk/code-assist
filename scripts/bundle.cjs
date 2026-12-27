@@ -35,6 +35,17 @@ const compiler = {
     }));
   },
 };
+// cli.cjs and engine.cjs are in one directory. A file in a folder of src/ writes
+// the path as "../engine.cjs".
+const engine = {
+  name: "engine",
+  setup(build) {
+    build.onResolve({ filter: /^\.{1,2}\/engine\.cjs$/ }, () => ({
+      path: "./engine.cjs",
+      external: true,
+    }));
+  },
+};
 async function main() {
   const { version } = require("typescript/package.json");
   await build({
@@ -67,7 +78,7 @@ async function main() {
     ...common,
     entryPoints: ["src/cli.ts"],
     outfile: path.join(dist, "cli.cjs"),
-    external: ["./engine.cjs"],
+    plugins: [engine],
   });
 }
 main().catch((error) => {

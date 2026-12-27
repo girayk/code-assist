@@ -7,30 +7,30 @@ import type {
   CompositionPolicy,
   CompositionStageMatcher,
   DecoratorBinding,
-} from "./composition-schema";
+} from "./composition/schema";
 import {
   type StageUse,
   type EndpointNode,
   type PipelineNode,
   type CompositionGraph,
   prefixMatchesPath,
-} from "./composition-graph";
-import { compileStages } from "./composition-stages";
-import { collectCallSequence } from "./composition-calls";
-import { collectDecoratorComposition } from "./composition-decorators";
+} from "./composition/graph";
+import { compileStages } from "./composition/stages";
+import { collectCallSequence } from "./composition/calls";
+import { collectDecoratorComposition } from "./composition/decorators";
 import {
   type CompositionCheckSpec,
   type CompositionFinding,
   type CompositionGap,
   evaluateCompositionChecks,
-} from "./composition-findings";
-export type { CompositionGraph } from "./composition-graph";
-export { diffCompositionFindings } from "./composition-findings";
+} from "./composition/findings";
+export type { CompositionGraph } from "./composition/graph";
+export { diffCompositionFindings } from "./composition/findings";
 export type {
   CompositionCheckSpec,
   CompositionFinding,
   CompositionGap,
-} from "./composition-findings";
+} from "./composition/findings";
 
 export function buildCompositionGraph(
   lang: Language,

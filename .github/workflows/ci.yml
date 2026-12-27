@@ -49,10 +49,10 @@ jobs:
             echo "::error::cli.cjs is ${CLI_BYTES} bytes (>= 1.5 MB). Keep TypeScript/engine imports inside engine.ts."
             exit 1
           fi
-          npx esbuild src/cli.ts --bundle --platform=node --target=node22 --external:./engine.cjs --metafile=.build/cli-meta.json --outfile=.build/cli-check.cjs
+          npx esbuild src/cli.ts --bundle --platform=node --target=node22 --external:./engine.cjs --external:../engine.cjs --metafile=.build/cli-meta.json --outfile=.build/cli-check.cjs
           node -e '
             const m = require("./.build/cli-meta.json");
-            const bad = Object.keys(m.inputs).filter((k) => k.includes("node_modules/typescript/") || /^src\/(engine|dts|extra-checks)(-[a-z-]+)?\.ts$/.test(k) || /^src\/composition(-(?!schema\.)[a-z-]+)?\.ts$/.test(k));
+            const bad = Object.keys(m.inputs).filter((k) => k.includes("node_modules/typescript/") || /^src\/(engine|dts|extra-checks)(\/[a-z-]+)?\.ts$/.test(k) || /^src\/composition(\/(?!schema\.)[a-z-]+)?\.ts$/.test(k));
             if (bad.length) {
               console.error("Forbidden import in cli.cjs:", bad);
               process.exit(1);
@@ -142,7 +142,7 @@ jobs:
             const path = require("node:path");
             const forbidden = /\b(nestjs|nextjs|mikro-orm|mikroorm|typeorm|prisma|drizzle|sequelize|mongoose|bullmq|tanstack|sveltekit|knex|pg-boss)\b/i;
             const bad = [];
-            for (const file of fs.readdirSync("src").filter((f) => f.endsWith(".ts")).sort()) {
+            for (const file of fs.readdirSync("src", { recursive: true }).filter((f) => f.endsWith(".ts")).sort()) {
               const lines = fs.readFileSync(path.join("src", file), "utf8").split("\n");
               lines.forEach((line, i) => {
                 const stripped = line.replace(/\/\/.*$/, "");
