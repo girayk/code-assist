@@ -15,7 +15,7 @@ This is a **living document** for AI coding agents and human contributors workin
 
 | Repository | Role | Versioning |
 | --- | --- | --- |
-| `girayk/code-assist` | Deterministic offline engine (`src/`), CLI (`cli.cjs`), multi-agent adapters (`plugins/claude/`, future `plugins/codex/`), tests, docs, GitHub Actions | SemVer pre-releases (`0.1.0-pre.N`), tagged `v0.1.0-pre.N` |
+| `girayk/code-assist` | Deterministic offline engine (`src/`), CLI (`cli.cjs`), multi-agent adapters (`plugins/claude/`, future `plugins/codex/`), tests, docs, GitHub Actions | SemVer pre-releases (`1.0.0-pre.N`), tagged `v1.0.0-pre.N` |
 | `girayk/code-assist-packs` | Declarative JSON packs (`npm/<pkg>/v<major>/pack.json`, `releases/<version>.json`, `docs/`), `scripts/index.mjs`, generated `index.json`, public test reports (`reports/`, format in `reports/FORMAT.md`) | Dated tags (`vYYYY.MM.DD[.N]`) |
 
 - `/packs/` in `code-assist` is **gitignored** (shared local checkout of `code-assist-packs`).
@@ -194,7 +194,7 @@ Do not copy live pack, rule or version counts here. The sources are [code-assist
 
 ### Released and unreleased
 
-Engine `0.1.0-pre.23` uses the packs `v2026.12.25`, like `0.1.0-pre.21` and `0.1.0-pre.22`. `0.1.0-pre.20` rejects 17 of these packs, so that pack release is not marked as latest: new projects get it from the engine, and `0.1.0-pre.20` keeps its own pin `v2026.12.24`. Mark it as latest only when nobody uses an older engine. Until then a new pack release reaches users only through a new pin in the engine. Entries under `[Unreleased]` in the changelogs are not released. Order and commands: [RELEASING.md](RELEASING.md).
+Engine `1.0.0-pre.1` uses the packs `v2026.12.25`, like every version since `0.1.0-pre.21`. `0.1.0-pre.20` rejects 17 of these packs, so that pack release is not marked as latest: new projects get it from the engine, and `0.1.0-pre.20` keeps its own pin `v2026.12.24`. Mark it as latest only when nobody uses an older engine. Until then a new pack release reaches users only through a new pin in the engine. Entries under `[Unreleased]` in the changelogs are not released. Order and commands: [RELEASING.md](RELEASING.md).
 
 `CI` runs on every push to `main` and on pull requests, `Framework suites` every night. Run the suites locally before a release as well and report the counts.
 
@@ -294,7 +294,7 @@ How to audit a rule:
    - A pack for `@playwright/test`.
    - Copies of a method that were rewritten with other means are mostly not found, and some methods that only look similar get a note.
 3. Enforce `minEngineVersion` and skip only the pack that is too new.
-4. For the public launch: run the engine on more open-source projects, protect `main` and tag `v0.1.0`. The owner decides when the repository is public.
+4. For the public launch: run the engine on more open-source projects, protect `main` and tag `v1.0.0`. The owner decides when the repository is public.
 5. Later: `.svelte`, `.vue`, `.astro` and `.prisma` files, custom provider tokens and asynchronous registrations in module visibility checks, package-wide advisories, a Codex adapter and an npm distribution.
 
 ---
