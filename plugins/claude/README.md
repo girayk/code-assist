@@ -8,12 +8,15 @@
 
 ---
 
-## Install (2 commands)
+## Install
 
 ```sh
 claude plugin marketplace add girayk/code-assist
 claude plugin install code-assist@code-assist
+claude plugin enable code-assist@code-assist
 ```
+
+The plugin is off after the installation. The last command turns it on.
 
 To update the plugin to a newer release later:
 

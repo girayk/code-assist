@@ -44,7 +44,7 @@ Users install the plugin from the `plugin-claude` branch, which contains only th
    npm run validate
    ```
 
-4. Commit and push `main`. A green CI run publishes the `plugin-claude` branch (`publish-claude-plugin` in [ci.yml](../.github/workflows/ci.yml)).
+4. Merge the changes into `main` through a pull request. A green CI run on `main` publishes the `plugin-claude` branch (`publish-claude-plugin` in [ci.yml](../.github/workflows/ci.yml)).
 5. Tag the commit on `main` and push the tag:
 
    ```sh

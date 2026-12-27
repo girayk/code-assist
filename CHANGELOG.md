@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The
 
 ## [Unreleased]
 
+### Fixed
+- The installation guides name the command that enables the plugin. It is off after the installation, so the panel did not appear.
+
 ## [0.1.0-pre.22] - 2026-12-26
 
 The first version that is published as a GitHub release. It uses the same packs as 0.1.0-pre.21 (`v2026.12.25`). The checks are unchanged.
