@@ -63,8 +63,8 @@ import {
   selectPack,
   sameMajor,
   installed,
-} from "./engine-releases";
-import { syntaxDependencies, syntaxGaps } from "./engine-syntax";
+} from "./engine/releases";
+import { syntaxDependencies, syntaxGaps } from "./engine/syntax";
 import {
   defaultBudget,
   recorded,
@@ -72,17 +72,17 @@ import {
   canLoad,
   type Prior,
   unaffected,
-} from "./engine-inputs";
-export { inspectReleases } from "./engine-releases";
-export type { ConsumerReleaseInfo } from "./engine-releases";
-export type { Prior } from "./engine-inputs";
-export { buildProjectMap, updateProjectMapIncremental } from "./engine-map";
+} from "./engine/inputs";
+export { inspectReleases } from "./engine/releases";
+export type { ConsumerReleaseInfo } from "./engine/releases";
+export type { Prior } from "./engine/inputs";
+export { buildProjectMap, updateProjectMapIncremental } from "./engine/map";
 export {
   scanPolicy,
   checkRawSql,
   checkDtsContracts,
   checkComposition,
-} from "./engine-policy";
+} from "./engine/policy";
 
 export type { RawSqlFinding, DtsFinding, CompositionFinding, CompositionGap };
 

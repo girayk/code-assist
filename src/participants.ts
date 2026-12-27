@@ -15,11 +15,11 @@ import {
   type Contract,
   isClass,
   collect,
-} from "./participants-graph";
-import { named } from "./participants-names";
-import { inspectMethods } from "./participants-methods";
-import { numericOptions } from "./participants-numeric";
-export { checkPayload, construction } from "./participants-payload";
+} from "./participants/graph";
+import { named } from "./participants/names";
+import { inspectMethods } from "./participants/methods";
+import { numericOptions } from "./participants/numeric";
+export { checkPayload, construction } from "./participants/payload";
 
 type OrdinaryContract = Extract<
   Contract,

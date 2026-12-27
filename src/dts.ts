@@ -4,11 +4,11 @@ import { Language, place, relative, unbox, walk } from "./language";
 import type { Context } from "./model";
 import type { Pack } from "./pack";
 import type { Policy } from "./policy";
-import type { DtsSource } from "./dts-package";
-import { memberName, DtsCatalog } from "./dts-catalog";
-export type { DtsSource } from "./dts-package";
-export { DtsCatalog } from "./dts-catalog";
-export type { InterfaceContract } from "./dts-catalog";
+import type { DtsSource } from "./dts/package";
+import { memberName, DtsCatalog } from "./dts/catalog";
+export type { DtsSource } from "./dts/package";
+export { DtsCatalog } from "./dts/catalog";
+export type { InterfaceContract } from "./dts/catalog";
 
 export type DtsFinding = {
   rule: "POLICY-DTS-001";

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import ignore from "ignore";
 import { z } from "zod";
-import { compositionPolicySchema } from "./composition-schema";
+import { compositionPolicySchema } from "./composition/schema";
 
 const enforceLevel = z.enum(["off", "ask", "deny"]);
 

@@ -9,12 +9,12 @@ import {
   sortMapRecords,
   formatMapJsonl,
   parseMapJsonl,
-} from "./map-store-records";
+} from "./map-store/records";
 export {
   sortMapRecords,
   formatMapJsonl,
   parseMapJsonl,
-} from "./map-store-records";
+} from "./map-store/records";
 export type {
   ParamShape,
   ReturnKind,
@@ -26,9 +26,9 @@ export type {
   MethodRecord,
   MapRecord,
   ProjectMap,
-} from "./map-store-records";
-export { queryMap, summarizeMapRecords } from "./map-store-query";
-export type { MapQuery } from "./map-store-query";
+} from "./map-store/records";
+export { queryMap, summarizeMapRecords } from "./map-store/query";
+export type { MapQuery } from "./map-store/query";
 
 export type MapShardOptions = {
   sharded?: boolean;

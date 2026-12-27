@@ -225,7 +225,7 @@ Split method/class names into camelCase tokens (e.g. `listLiveCreatures` → `["
 | Ownership, vocabulary, naming, reuse hints | `src/standards.ts` |
 | Raw SQL guard | `src/raw-sql.ts` |
 | `.d.ts` contracts | `src/dts.ts` |
-| Composition checks | `src/composition.ts`, `src/composition-schema.ts` |
+| Composition checks | `src/composition.ts`, `src/composition/schema.ts` |
 
 The naming standard is part of the engine and is switched on in `policy.json`. It is not a pack.
 

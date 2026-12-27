@@ -1,19 +1,19 @@
 import fs from "node:fs";
 import path from "node:path";
 import { compare as compareSemver, major, valid } from "semver";
-import { schema, type Pack } from "./pack-schema";
-import { rules } from "./pack-rules";
-export type { Rule } from "./pack-vocabulary";
+import { schema, type Pack } from "./pack/schema";
+import { rules } from "./pack/rules";
+export type { Rule } from "./pack/vocabulary";
 export {
   matchMemberPattern,
   regexInputLimit,
   isSafeRegexPattern,
-} from "./pack-pattern";
-export type { Selector } from "./pack-selector";
-export type { FileMap } from "./pack-file-map";
-export { bestPracticeSchema, schema } from "./pack-schema";
-export type { Pack, BestPractice } from "./pack-schema";
-export { scopeRules, rules } from "./pack-rules";
+} from "./pack/pattern";
+export type { Selector } from "./pack/selector";
+export type { FileMap } from "./pack/file-map";
+export { bestPracticeSchema, schema } from "./pack/schema";
+export type { Pack, BestPractice } from "./pack/schema";
+export { scopeRules, rules } from "./pack/rules";
 
 const lower = (a: string, b: string) =>
   !!valid(a) && !!valid(b) && compareSemver(a, b) < 0;

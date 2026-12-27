@@ -9,15 +9,15 @@ import {
   place,
   relative,
 } from "./language";
-import { type Scope, type Class, origin } from "./application-access";
-export { declaredLifetime, checkAccess } from "./application-access";
+import { type Scope, type Class, origin } from "./application/access";
+export { declaredLifetime, checkAccess } from "./application/access";
 export {
   moduleOrigin,
   loadedFiles,
   passesOn,
   reaches,
-} from "./application-reach";
-export { checkCompiled } from "./application-compiled";
+} from "./application/reach";
+export { checkCompiled } from "./application/compiled";
 
 type HandlerChecks = NonNullable<Scope["handlerChecks"]>;
 function middleware(

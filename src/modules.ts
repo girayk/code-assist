@@ -4,14 +4,14 @@ import { Context } from "./model";
 import { FileMap } from "./pack";
 import { moduleFile, runtimeExports } from "./exports";
 import { evaluateCandidates } from "./coverage";
-import { type Exports, marked, shape } from "./modules-exports";
-import { imports } from "./modules-imports";
+import { type Exports, marked, shape } from "./modules/exports";
+import { imports } from "./modules/imports";
 import {
   type Contract,
   inspect,
   type GraphCandidate,
   graphCandidates,
-} from "./modules-contracts";
+} from "./modules/contracts";
 
 export function boundaries(
   c: Context,

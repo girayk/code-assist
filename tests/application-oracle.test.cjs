@@ -136,7 +136,7 @@ test("the application call plan detects a dropped service evaluation", (t) => {
 
 test("skipping the complete application call scan is detected", (t) => {
   t.mock.method(
-    require("../.build/application-calls"),
+    require("../.build/application/calls"),
     "checkApplicationCalls",
     () => {},
   );

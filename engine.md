@@ -28,7 +28,7 @@ Multiset diff vs. baseline ─► Allow / Advise / Ask / Deny
 Imagine a NestJS module where a developer (or coding agent) edits a constructor to add a second required provider parameter that was never registered or exported.
 
 1. **Snapshot in memory:** [cli.ts](src/cli.ts) reads the current project files and applies the proposed edit in memory. Nothing on disk changes yet.
-2. **Bind the exact release:** [engine-releases.ts](src/engine-releases.ts) finds the owning `package.json` and nearest lockfile, verifies the exact installed version (and companions like `@nestjs/common`), and selects the matching major-line pack.
+2. **Bind the exact release:** [engine/releases.ts](src/engine/releases.ts) finds the owning `package.json` and nearest lockfile, verifies the exact installed version (and companions like `@nestjs/common`), and selects the matching major-line pack.
 3. **Collect & plan:** The engine collects module registrations and injection sites, and records an expected evaluation pair for every candidate *before* resolving it (even if zero candidates match).
 4. **Resolve & evaluate:** It follows the token across visible registrations for that module instance. A proven missing required token becomes a `violation`; a valid visible provider becomes a `pass`; a dynamic token or broken import becomes an `unknown`.
 5. **Compare & decide:** The engine diffs the before/after reports. Because this `violation` is *new* (not already present before the edit), `PreToolUse` denies the edit with the file, line, pinned upstream source link, and fix. If an *existing* violation merely moved down by 5 lines because you added a comment, it stays allowed because its semantic identity did not change.
@@ -38,7 +38,7 @@ Imagine a NestJS module where a developer (or coding agent) edits a constructor 
 ## Core principles
 
 - **Offline & deterministic analysis:** `analyze()`, `check`, `map`, `staged`, and edit hooks never touch the network, never execute app code or config files, and never call a model. Only `init`, explicit `sync`, a pack update from the panel and the opt-in `SessionStart` steps (`registry.autoSync`, `registry.autoUpdateHours`) perform network requests.
-- **No framework names in `src/` & strictly declarative JSON packs:** All library origins, decorators, file conventions, release pins, and rules live as pure declarative JSON packs validated by Zod in [pack-schema.ts](src/pack-schema.ts) — external packs never execute JavaScript.
+- **No framework names in `src/` & strictly declarative JSON packs:** All library origins, decorators, file conventions, release pins, and rules live as pure declarative JSON packs validated by Zod in [pack/schema.ts](src/pack/schema.ts) — external packs never execute JavaScript.
 - **Four explicit outcomes:** Every planned check finishes as exactly one of:
   - `pass` — proven valid.
   - `violation` — proven invalid for the bound release.
@@ -55,7 +55,7 @@ Imagine a NestJS module where a developer (or coding agent) edits a constructor 
 
 | Package manager | Lockfile | Reader | Notes |
 | --- | --- | --- | --- |
-| npm | `package-lock.json` | [engine-releases.ts](src/engine-releases.ts) | Requires `packages` table; ancestor locks must list the workspace |
+| npm | `package-lock.json` | [engine/releases.ts](src/engine/releases.ts) | Requires `packages` table; ancestor locks must list the workspace |
 | pnpm | `pnpm-lock.yaml` | [pnpm.ts](src/pnpm.ts) | v9 project document (optional leading boot document), exact peer-qualified snapshots |
 | Yarn | `yarn.lock` | [locks.ts](src/locks.ts) | v1 classic (exact workspace listing) and Berry YAML v2+ (`@npm:` resolutions) |
 | Bun | `bun.lock` | [locks.ts](src/locks.ts) | Text JSONC (`lockfileVersion` 0 to 3); binary `bun.lockb` stays unresolved |
@@ -74,7 +74,7 @@ npm/<package>/v<major>/
   docs/                      # repository-only evidence (ignored at runtime & excluded from ZIP)
 ```
 
-When multiple major-line packs exist for the same dependency, `selectPack` in [engine-releases.ts](src/engine-releases.ts) picks **one** pack deterministically:
+When multiple major-line packs exist for the same dependency, `selectPack` in [engine/releases.ts](src/engine/releases.ts) picks **one** pack deterministically:
 1. Exact primary version + exact companion versions match.
 2. Exact entry in `releases/<version>.json` matches (including companions).
 3. Same major version as the installed release (highest pack version).
@@ -101,7 +101,7 @@ The engine uses **scoped full resolution** (Approach B):
 
 | Stage | What it does | Why it matters | Implementation |
 | --- | --- | --- | --- |
-| **1. Collect** | Finds eligible files, calls, decorators, JSX, owners, registrations, and entry points | Filters AST sites to active pack kinds | [sites-collect.ts](src/sites-collect.ts), [owners.ts](src/owners.ts), [application-calls.ts](src/application-calls.ts) |
+| **1. Collect** | Finds eligible files, calls, decorators, JSX, owners, registrations, and entry points | Filters AST sites to active pack kinds | [sites/collect.ts](src/sites/collect.ts), [owners.ts](src/owners.ts), [application/calls.ts](src/application/calls.ts) |
 | **2. Plan** | Registers every expected `(candidate, rule)` pair, including rules with 0 matches | Prevents silent drops before evaluation starts | [coverage.ts](src/coverage.ts) |
 | **3. Resolve** | Resolves module scopes, DI bindings, feature registrations, composition graphs, `.d.ts` contracts, participants, options, and route trees | Tracks aliases, barrels, inheritance, mount chains, and bounded writes | [scope.ts](src/scope.ts), [features.ts](src/features.ts), [composition.ts](src/composition.ts), [dts.ts](src/dts.ts), [extra-checks.ts](src/extra-checks.ts), [participants.ts](src/participants.ts), [receivers.ts](src/receivers.ts), [writes.ts](src/writes.ts), [http.ts](src/http.ts), [routes.ts](src/routes.ts) |
 | **4. Evaluate** | Produces one terminal outcome per pair with concrete evidence | Keeps tentative passes from hiding relevant gaps | [engine.ts](src/engine.ts), [fields.ts](src/fields.ts), [items.ts](src/items.ts), [lifecycle.ts](src/lifecycle.ts), [guards.ts](src/guards.ts), [pack contract](docs/research/pack-contract.md) |

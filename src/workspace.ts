@@ -13,19 +13,19 @@ import {
   plain,
   type Extensions,
   inScope,
-} from "./workspace-paths";
-import { git, unignored } from "./workspace-git";
-import { type Limits, addSource } from "./workspace-limits";
-export { config } from "./workspace-config";
-export type { Config } from "./workspace-config";
+} from "./workspace/paths";
+import { git, unignored } from "./workspace/git";
+import { type Limits, addSource } from "./workspace/limits";
+export { config } from "./workspace/config";
+export type { Config } from "./workspace/config";
 export {
   workingCommit,
   readStagedFile,
   listStagedFiles,
-} from "./workspace-git";
-export { compiledText, omitted, leftOut } from "./workspace-limits";
-export type { Omitted } from "./workspace-limits";
-export { state } from "./workspace-state";
+} from "./workspace/git";
+export { compiledText, omitted, leftOut } from "./workspace/limits";
+export type { Omitted } from "./workspace/limits";
+export { state } from "./workspace/state";
 
 function discover(root: string, proposed: string | undefined) {
   const list: string[] = [];

@@ -1,6 +1,6 @@
 {
   "name": "code-assist",
-  "version": "0.1.0-pre.22",
+  "version": "0.1.0-pre.23",
   "description": "Check proposed JS and TS edits against project-local bindings and framework evidence.",
   "homepage": "https://github.com/girayk/code-assist",
   "repository": "https://github.com/girayk/code-assist",

@@ -21,17 +21,17 @@ import {
 } from "./lifecycle";
 import { Pack, Selector, matchMemberPattern } from "./pack";
 import { Context, Facts } from "./model";
-import { type Site, type Sites, sitesOf } from "./sites-collect";
-import { type Selection, selectorMatchesContext } from "./sites-selection";
+import { type Site, type Sites, sitesOf } from "./sites/collect";
+import { type Selection, selectorMatchesContext } from "./sites/selection";
 import {
   isUnhandledCallStatement,
   continuesStoredChain,
   readsPromise,
   setsField,
   isLastArgCallback,
-} from "./sites-require-await";
-import { evaluateRequireChain } from "./sites-require-chain";
-export { prologue, collectSites } from "./sites-collect";
+} from "./sites/require-await";
+import { evaluateRequireChain } from "./sites/require-chain";
+export { prologue, collectSites } from "./sites/collect";
 
 function owner(node: ts.Node) {
   for (let n: ts.Node | undefined = node; n; n = n.parent) {

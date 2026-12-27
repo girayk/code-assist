@@ -10,9 +10,9 @@ import {
 } from "./language";
 import type { runtimeExports } from "./exports";
 import { Context } from "./model";
-import { resolveEntry } from "./flows-callable";
-import { type Flow, traceCalls } from "./flows-trace";
-export { callable } from "./flows-callable";
+import { resolveEntry } from "./flows/callable";
+import { type Flow, traceCalls } from "./flows/trace";
+export { callable } from "./flows/callable";
 
 export function planFlows(
   c: Context,

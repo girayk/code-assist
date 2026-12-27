@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { ConsumerReleaseInfo } from "./engine";
-import { writeAtomic, discoverDependencies } from "./registry-files";
+import { writeAtomic, discoverDependencies } from "./registry/files";
 import {
   SUPPORTED_PACK_FORMAT,
   SAFE_RELEASE,
@@ -9,48 +9,48 @@ import {
   assertSafeRelease,
   selectIndexEntries,
   selectBestIndexEntries,
-} from "./registry-index";
+} from "./registry/pack-index";
 import {
   type PacksLock,
   PACKS_LOCK_FILE,
   readPacksLock,
   writePacksLock,
-} from "./registry-lock";
+} from "./registry/lock";
 import {
   cacheRoot,
   assertSafeBaseUrl,
   type CacheTarget,
   loadOrFetchIndex,
   ensurePacksInCache,
-} from "./registry-cache";
+} from "./registry/cache";
 import {
   type PackUpdateStatus,
   writePackUpdateStatus,
   diffProjectPacks,
-} from "./registry-update";
-export { readManifestFiles, discoverDependencies } from "./registry-files";
+} from "./registry/update";
+export { readManifestFiles, discoverDependencies } from "./registry/files";
 export {
   signIndexText,
   verifyIndexSignature,
   selectIndexEntries,
   selectBestIndexEntries,
-} from "./registry-index";
-export type { PackIndexEntry, PackIndex } from "./registry-index";
+} from "./registry/pack-index";
+export type { PackIndexEntry, PackIndex } from "./registry/pack-index";
 export {
   PACKS_LOCK_FILE,
   readPacksLock,
   writePacksLock,
-} from "./registry-lock";
-export type { PacksLock } from "./registry-lock";
-export { cacheRoot, loadLockedPacks, loadCachedPacks } from "./registry-cache";
+} from "./registry/lock";
+export type { PacksLock } from "./registry/lock";
+export { cacheRoot, loadLockedPacks, loadCachedPacks } from "./registry/cache";
 export {
   packUpdateStatusPath,
   readPackUpdateStatus,
   writePackUpdateStatus,
   isPackUpdateDue,
   diffProjectPacks,
-} from "./registry-update";
-export type { PackUpdateStatus } from "./registry-update";
+} from "./registry/update";
+export type { PackUpdateStatus } from "./registry/update";
 
 export const DEFAULT_REGISTRY = {
   url: "https://raw.githubusercontent.com/girayk/code-assist-packs/v2026.12.25",

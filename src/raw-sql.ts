@@ -10,9 +10,9 @@ import {
   access,
   isMethod,
   matchesOriginName,
-} from "./raw-sql-match";
-import { type RawSqlSuggestion, suggestMethods } from "./raw-sql-suggest";
-export type { RawSqlSuggestion } from "./raw-sql-suggest";
+} from "./raw-sql/match";
+import { type RawSqlSuggestion, suggestMethods } from "./raw-sql/suggest";
+export type { RawSqlSuggestion } from "./raw-sql/suggest";
 
 export type RawSqlFinding = {
   rule: "POLICY-RAW-SQL-001";

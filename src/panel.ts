@@ -23,34 +23,34 @@ import {
   writeAtomicJson,
   readRegularJson,
   readTodayStats,
-} from "./panel-files";
-import { type AnalyzeSnapshot, readLastAnalyze } from "./panel-snapshot";
+} from "./panel/files";
+import { type AnalyzeSnapshot, readLastAnalyze } from "./panel/snapshot";
 import {
   type PanelPackItem,
   type PanelDepItem,
   deriveStackLabels,
   collectPackCatalog,
-} from "./panel-catalog";
+} from "./panel/catalog";
 export {
   grantFilePath,
   writePanelGrant,
   consumePanelGrant,
   appendPanelEvent,
   readTodayStats,
-} from "./panel-files";
+} from "./panel/files";
 export {
   lastAnalyzePath,
   buildAnalyzeSnapshot,
   writeLastAnalyze,
   readLastAnalyze,
-} from "./panel-snapshot";
+} from "./panel/snapshot";
 export type {
   PanelFindingItem,
   PanelUnknownItem,
   AnalyzeSnapshot,
-} from "./panel-snapshot";
-export type { PanelPackItem, PanelDepItem } from "./panel-catalog";
-export { buildShareGapReport } from "./panel-gap-report";
+} from "./panel/snapshot";
+export type { PanelPackItem, PanelDepItem } from "./panel/catalog";
+export { buildShareGapReport } from "./panel/gap-report";
 
 export type PanelEnforce = "off" | "ask" | "deny";
 

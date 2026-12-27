@@ -1,6 +1,6 @@
 # Pack reference
 
-This page lists every key of a pack: its type, its limits, what it does and when it changes a result. The schema itself starts in [src/pack-schema.ts](../src/pack-schema.ts), with its parts in the other `src/pack-*.ts` files and in [src/composition-schema.ts](../src/composition-schema.ts). A test (`tests/pack-reference.test.cjs`) fails when a key is missing on this page or when an example is not a valid pack.
+This page lists every key of a pack: its type, its limits, what it does and when it changes a result. The schema itself starts in [src/pack/schema.ts](../src/pack/schema.ts), with its parts in the other files of `src/pack/` and in [src/composition/schema.ts](../src/composition/schema.ts). A test (`tests/pack-reference.test.cjs`) fails when a key is missing on this page or when an example is not a valid pack.
 
 Related pages:
 

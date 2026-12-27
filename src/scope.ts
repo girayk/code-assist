@@ -1,5 +1,5 @@
 import { evaluateCandidates } from "./coverage";
-import { checkApplicationCalls } from "./application-calls";
+import { checkApplicationCalls } from "./application/calls";
 import { checkHttp } from "./http";
 import ts from "typescript";
 import { reachedEntry } from "./receivers";
@@ -37,8 +37,8 @@ import {
   type Unit,
   sharedKey,
   isShared,
-} from "./scope-units";
-import { planRegistrationContracts } from "./scope-registrations";
+} from "./scope/units";
+import { planRegistrationContracts } from "./scope/registrations";
 
 export function scopes(
   c: Context,
