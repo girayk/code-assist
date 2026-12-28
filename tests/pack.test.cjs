@@ -236,19 +236,23 @@ test("repository packs follow Option B layout with no duplicate names", () => {
     entries.map((entry) => entry.dir + "/pack.json").sort(),
     onDisk.map((file) => "npm/" + file).sort(),
   );
-  const next = entries.find((e) => e.pack.name === "nextjs");
-  assert.equal(next.dir, "npm/next/v16");
-  assert.deepEqual(next.files, [
-    "npm/next/v16/pack.json",
-    "npm/next/v16/releases/15.5.26.json",
-    "npm/next/v16/releases/16.3.5.json",
-  ]);
-  const nest = entries.find((e) => e.pack.name === "nestjs");
-  assert.equal(nest.dir, "npm/@nestjs/core/v12");
-  assert.deepEqual(nest.files, [
-    "npm/@nestjs/core/v12/pack.json",
-    "npm/@nestjs/core/v12/releases/12.6.3.json",
-  ]);
+  // Every entry lists its pack.json and the release files that sit next to it.
+  // No test names a release file: a new release pin in code-assist-packs must
+  // not require a change in this repository.
+  for (const entry of entries) {
+    const releaseDir = path.join("packs", entry.dir, "releases");
+    const releaseFiles = fs.existsSync(releaseDir)
+      ? fs
+          .readdirSync(releaseDir)
+          .filter((file) => file.endsWith(".json"))
+          .map((file) => `${entry.dir}/releases/${file}`)
+      : [];
+    assert.deepEqual(
+      [...entry.files].sort(),
+      [`${entry.dir}/pack.json`, ...releaseFiles].sort(),
+      entry.dir,
+    );
+  }
 });
 
 test("parsePack accepts framework, library, integration, and orm types", () => {
