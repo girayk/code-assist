@@ -9,7 +9,7 @@
     {
       "name": "code-assist",
       "description": "Checks proposed JS/TS edits against lockfile-bound framework packs, project map, and opt-in workspace standards.",
-      "version": "1.0.0-pre.1",
+      "version": "1.0.0-pre.2",
       "author": {
         "name": "code-assist contributors"
       },
