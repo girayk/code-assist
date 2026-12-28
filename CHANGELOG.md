@@ -5,6 +5,8 @@ All notable changes to `code-assist` are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions with `-pre.N` are pre-releases. There is no stable 0.1.0: the version after `0.1.0-pre.23` is `1.0.0-pre.1`. [Releasing](docs/RELEASING.md) explains how a version reaches users. Rule and best-practice changes are in the [pack changelog](https://github.com/girayk/code-assist-packs/blob/main/CHANGELOG.md).
 
 ## [Unreleased]
+### Changed
+- New projects get the packs of `v2026.12.28` (`src/registry.ts`): five verified release pins (`openai` 7.82.1, `@nestjs/core` 12.7.6, `vite` 8.4.6, `hono` 5.0.6, `bullmq` 6.9.3) and the `@nestjs/core` evidence fix. The pack release is not marked as latest, so the engine pin is the way it reaches new projects.
 
 ### Fixed
 - The image and the two repository links in the plugin README work in an installed plugin and on the `plugin-claude` branch. They pointed to files outside the plugin folder, which only `main` has.

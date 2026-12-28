@@ -53,10 +53,10 @@ export {
 export type { PackUpdateStatus } from "./registry/update";
 
 export const DEFAULT_REGISTRY = {
-  url: "https://raw.githubusercontent.com/girayk/code-assist-packs/v2026.12.25",
-  release: "v2026.12.25",
+  url: "https://raw.githubusercontent.com/girayk/code-assist-packs/v2026.12.28",
+  release: "v2026.12.28",
   indexSha256:
-    "461e78456168b0797fde0a91824b5089961909c00a61cc2cde19f4135e947ed1",
+    "fdc82cac8c43c8f633b1f307f750bb7a4b3404f9ba3195bd2289540d1ce6ecea",
   publicKey:
     "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAad0yYmukvJwkY+lubJuk8stbLf3mXWAfBhXO3vCbgJ8=\n-----END PUBLIC KEY-----\n",
 } as const;
