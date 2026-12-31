@@ -172,6 +172,22 @@ const editing = atom(
   { plugin: "code-assist", key: "editing" } as const,
   null as RuleListId | null,
 );
+type PackRuleRow = {
+  key: string;
+  active: boolean;
+  consumer?: string;
+  installed?: string;
+  packVersion?: string;
+  evidence?: string;
+  evidenceVersion?: string;
+  publisher?: string;
+  override?: string;
+  effective?: string;
+};
+const packRules = atom(
+  { plugin: "code-assist", key: "packRules" } as const,
+  { project: "", rows: [] as PackRuleRow[], start: 0, filter: "" },
+);
 const result = atom({ plugin: "code-assist", key: "result" } as const, "");
 const busy = atom({ plugin: "code-assist", key: "busy" } as const, false);
 
@@ -339,7 +355,10 @@ async function runAction($: Ctx, action: string, args: string[] = []) {
   try {
     await $.fs.write(
       `${data}/grant.json`,
-      JSON.stringify({ action, at: Date.now() }),
+      JSON.stringify({
+        action,
+        at: Date.now(),
+      }),
     );
     const out = await runCli($, ["panel", "run", data, action, ...args]);
     await update($, result, () => out.split("\n")[0] ?? "");
@@ -471,10 +490,32 @@ export const register: Register = (on) => {
     const last = await read($, result);
     const isBusy = await read($, busy);
 
+    const ruleState = await read($, packRules);
+    const matching = ruleState.project === liveProject
+      ? ruleState.rows.filter(row => row.key.toLowerCase().includes(ruleState.filter))
+      : [];
+    const loadRules = async () => {
+      await update($, busy, () => true);
+      try {
+        const out = await runCli($, ["policy", "rule"], liveProject);
+        const { rules } = JSON.parse(out) as { rules?: PackRuleRow[] };
+        await update($, packRules, previous => ({
+          project: liveProject, rows: rules ?? [],
+          start: previous.project === liveProject ? previous.start : 0,
+          filter: previous.project === liveProject ? previous.filter : "",
+        }));
+      } catch {
+        await update($, packRules, () => ({project: "", rows: [], start: 0, filter: ""}));
+        await update($, result, () => "Could not load pack rules. Run policy rule for details.");
+      } finally {
+        await update($, busy, () => false);
+      }
+    };
     const show = async (to: ViewMode) => {
       await update($, result, () => "");
       if (to !== "rules") await update($, editing, () => null);
       await update($, view, () => to);
+      if (to === "rules") await loadRules();
     };
 
     const runAnalyze = async () => {
@@ -1456,6 +1497,45 @@ export const register: Register = (on) => {
           ])}
         {shown === "rules" && (
           <Box flexDirection="column" gap={gap}>
+            <Text bold>Pack rules ({matching.length})</Text>
+            <Input
+              key="filter-rule"
+              placeholder="Filter by pack or rule ID"
+              submitLabel="filter"
+              onSubmit={query => update($, packRules, p => ({
+                ...p, filter: query.trim().toLowerCase(), start: 0,
+              }))}
+            />
+            {matching.slice(ruleState.start, ruleState.start + 4).map((row,i) => (
+              <Box key={`pack-rule-${i}-${row.key}`} flexDirection="column">
+                <Text bold>{row.key} · {row.active ? row.consumer || "." : "inactive"}</Text>
+                {row.active && (
+                  <Text>
+                    Pack {row.packVersion ?? "legacy"} · installed {row.installed} · {row.evidence} ({row.evidenceVersion})
+                  </Text>
+                )}
+                <Text>
+                  Publisher {row.publisher ?? "—"} · project {row.override ?? "default"} · effective {row.effective ?? "inactive"}
+                </Text>
+                <Box flexDirection="row" gap={1}>
+                  {(row.active ? ["ignore","accept","ask","default"] : ["default"]).map(action =>
+                    <Button key={`propose-${i}-${action}`} plain label={action === "default" ? "Reset" : action}
+                      onPress={() => update($, result, () =>
+                        `Owner proposal for ${liveProject} · outside Claude run policy rule '${row.key}' ${action}`)} />
+                  )}
+                </Box>
+              </Box>
+            ))}
+            <Box flexDirection="row" gap={2}>
+              {ruleState.start > 0 && (
+                <Button key="rules-prev" plain label="Previous"
+                  onPress={() => update($, packRules, p => ({...p, start:Math.max(0,p.start-4)}))} />
+              )}
+              {ruleState.start + 4 < matching.length && (
+                <Button key="rules-next" plain label="Next"
+                  onPress={() => update($, packRules, p => ({...p, start:p.start+4}))} />
+              )}
+            </Box>
             <Text bold>Policy rules</Text>
             {(Object.keys(RULE_META) as RuleListId[]).map((id) => {
               const meta = RULE_META[id];

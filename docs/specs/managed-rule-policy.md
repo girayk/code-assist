@@ -1,0 +1,33 @@
+# Code Assist phase two — approval boundary
+
+Decision requested before implementation. Based on the approved specification §2 and plan tasks 5–6. Engine 95b90be1315aea1f2f01b885898820281dbe2581, packs 6851a76ce27577e742a69fae609ef05e026bcbc2.
+
+## Recommendation
+
+Keep the no-self-approval requirement. Use the panel and CLI to propose a change. Require confirmation through an independently protected local owner interface. A host-only alternative is smaller but needs explicit acceptance of a narrower threat model and real host tests. Neither option requires a hosted account service.
+
+Claude Code documents a panel button callback and its surface. I found no documented, independently verifiable human-click receipt. The existing panel writes a short-lived grant before running the CLI. Anyone with unrestricted same-user shell access can supply the same path, action, timestamp and process environment. Restrictive file modes, expiring secrets held by that user, command matching and synthetic click tests cannot establish a separate principal. A native PreToolUse ask is useful for an interactive tool decision. PermissionRequest hooks can answer it, and other clients or mods have additional execution paths. A prompt alone cannot authorize a lasting override.
+
+## Two deployment choices
+
+**A. Managed interactive host, lower friction.** Trust a locked manual-mode terminal, its authenticated operator and the administrator. Protect all hook and panel code, binaries, startup settings, plugin versions and authoritative policy outside the writable checkout. Use owner-maintained configuration with a protected writer. The Git sidecar is a reviewed projection. An ordinary CLI may only propose. Permit a direct in-host panel update only if the host process has a demonstrably exclusive capability and trusted UI event path. No such capability was verified. Otherwise require that protected writer. Native ask may handle the current Edit/Write only after testing that no automatic answer, alternate approver, changed input or durable allow can satisfy the next call.
+
+Enforce managed hooks, managed-only mods, trusted plugins and MCP tools, no user approval hooks, no bypass/auto mode, mandatory sandbox with fail-if-unavailable and no unsandboxed retries. Validate the merged exclusions, mounts, sockets and file-tool permissions separately. Some settings merge. Mods and file tools can run outside the shell sandbox. Restrict alternate launchers, injected environments and terminal control. Scope is controlled sessions and intercepted edits only. Unrestricted shell and untrusted SDKs are excluded. Lower implementation cost, substantial deployment constraints. Do not silently enable this profile on ordinary installations.
+
+**B. Isolated local authority, preferred for the original guarantee.** Put the trusted writer, current policy epoch, replay ledger and decision enforcement outside the agent's OS principal. A separate owner login or independently held signing device with trusted transaction display confirms the project, action, exact change and expiry. An accessible signing socket or a touch prompt without transaction details is insufficient. Authorize requests from the agent only as proposals. Never pass an owner credential through the panel. Extra setup and one owner confirmation per change or Ask. Operation can remain offline.
+
+A separate signature protects policy authenticity only. If the agent can replace the verifier, disable the hook or write source directly, it can still evade enforcement. For mandatory enforcement mediate protected writes outside the agent, or enforce at an independent protected integration gate and explicitly limit the guarantee to integration. A writable shell with unrestricted source access and universal pre-edit enforcement cannot coexist. Keep ordinary commands unprompted. Do not try to parse every shell command as an approval.
+
+## Decision protocol
+
+* Bind the project to an enrolled identity outside the repository. Keep only explicit line + rule ID overrides in a deterministic versioned Git sidecar. Bind the verified canonical bytes and increasing epoch to that identity. Mirror atomically. A missing, altered or rolled-back enrolled policy blocks protected operations pending recovery. Existing unenrolled projects retain current behavior. Reset requires owner confirmation and removes exactly one override. Retired keys stay visible and inactive.
+* Preserve raw pass, violation, unknown and inapplicable outcomes. Apply override, then the selected signed revision's default, then legacy Accept. Ignore suppresses enforcement and prompts, retaining audit and separate ignored totals. Accept respects current comparability, version evidence and advisory limits. Ask only for a new comparable proven violation. Never elevate uncertainty or advisory evidence to a denial. Deny wins over Ask. A preference change alone creates no finding.
+* For a one-time exception show the exact diff, affected rules and versions. Bind an expiring random challenge to the project, session/tool call, canonical paths, before/after content, rule set, applicable lock and policy digest. Revalidate immediately before the protected operation and consume once atomically there. Reject reuse, changed state or input, timeout and concurrent replay. No policy mutation. A failed operation needs fresh approval. Unsupported hosts show pending and block the guarded operation. Noninteractive reports distinguish pending from test failures. A missing hook cannot enforce anything by itself.
+
+## Official references
+
+[PreToolUse](https://code.claude.com/docs/en/hooks#pretooluse-decision-control), [PermissionRequest](https://code.claude.com/docs/en/hooks#permissionrequest), [hook failures](https://code.claude.com/docs/en/hooks#block-the-action-when-a-hook-fails), [permissions](https://code.claude.com/docs/en/permissions#precedence-among-rules-hooks-and-mods), [panel controls](https://code.claude.com/docs/en/plugins/mods/interface), [managed mods](https://code.claude.com/docs/en/plugins/mods/admin), [managed settings](https://code.claude.com/docs/en/settings-reference), [sandbox limits](https://code.claude.com/docs/en/sandbox-reference#what-runs-outside-the-sandbox), [admin sandbox policy](https://code.claude.com/docs/en/sandbox-admin-config).
+
+## Selected deployment
+
+The owner chose A, managed interactive Claude permissions with protected configuration. The independent authority comparison is retained for context. The panel proposes only. Owner updates require a separate terminal outside the agent sandbox. Native prompts must be proven in the deployed profile before enabling the managed approval path. Unrestricted shell access under the same OS account is out of scope.

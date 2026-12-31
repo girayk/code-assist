@@ -25,6 +25,7 @@ import {
   writePackUpdateStatus,
 } from "./registry";
 import { append, hash, Report, Finding, sourceFile } from "./model";
+import { readRulePolicy, ruleList, ruleDecision, ruleAudit } from "./rule-policy";
 import { compare, openPasses, reconcile } from "./reconcile";
 import {
   mapFilesEqual,
@@ -101,7 +102,7 @@ function reportAfterInit(root: string, timeout: number) {
       error: `The analysis took longer than ${timeout / 1000} seconds.${again}`,
     };
   try {
-    if (run.status === 0)
+    if (run.status === 0 || run.status === 4)
       return JSON.parse(run.stdout) as {
         path?: string;
         error?: string;
@@ -176,7 +177,9 @@ function main() {
     });
     return;
   }
-  if (mode === "policy") {
+  const rulesMode = mode === "policy" && process.argv[3] === "rule";
+  if (rulesMode && process.argv.length > 5) stop("Owner enrollment required");
+  if (mode === "policy" && !rulesMode) {
     const sub = process.argv[3] ?? "show";
     const currentPolicy = readPolicy(root);
     const draft = () => {
@@ -379,7 +382,7 @@ function main() {
         process.exitCode = 1;
         return;
       }
-      if (!consumePanelGrant(dataDir, action)) {
+      if (action === "rule" || !consumePanelGrant(dataDir, action)) {
         process.stdout.write(
           `code-assist · action "${action}" refused (must be triggered by a user click).\n`,
         );
@@ -517,7 +520,7 @@ function main() {
       }).then(res => {
         output({
           ...res,
-          ...(legacy && {warning: "Legacy clients use the old lock. Upgrade all clients."}),
+          ...(legacy && {warning: "Legacy clients use the old lock and ignore rule policy. Upgrade all clients."}),
           ...(!process.argv.includes("--no-report") && !res.missing.length && {report: reportAfterInit(root,480_000)}),
         });
         if (res.missing.length) process.exitCode = 3;
@@ -808,6 +811,7 @@ function main() {
   const packRelease =
     revisionLock?.release ?? existingLock?.release ?? activeCfg.registry?.release ?? DEFAULT_REGISTRY.release;
   const policy = readPolicy(root);
+  const rulePolicy = readRulePolicy(root);
   const safeReadMap = () => {
     try {
       return readProjectMap(root);
@@ -1037,7 +1041,7 @@ function main() {
     ...(revisionLock?.unresolved.length
       ? ["Unresolved release evidence at sync: " + revisionLock.unresolved.join(", ")] : []),
     ...(revisionLock && fs.existsSync(path.join(root, ".code-assist/packs-lock.json"))
-      ? ["Legacy clients use a separate lock. Upgrade all clients."] : []),
+      ? ["Legacy clients use a separate lock and ignore rule preferences. Upgrade all clients."] : []),
   ];
   const withoutPack = (report: Report, files: Record<string, string>) => {
     const bound = new Set(report.bindings.map((x) => x.pack));
@@ -1119,7 +1123,7 @@ function main() {
         : analyze(
             files,
             packs,
-            { ...activeCfg, revisionFor, dtsRoot: root, partial: true },
+            { ...activeCfg, revisionFor, dtsRoot: root, partial: true, rulePolicy, listRules: rulesMode },
             changed && { report: latest!.report, changed },
           );
     latest = { files: next, report };
@@ -1134,6 +1138,8 @@ function main() {
     return checkedFiles(files, report);
   };
   const checkSettings = () => {
+    if (digest(rulePolicy ?? null) !== digest(readRulePolicy(root) ?? null))
+      stop("Rule policy changed during analysis");
     if (digest(revisionLock ?? null) !== digest(readRevisionLock(root) ?? null))
       stop("Pack lock changed during analysis");
     if (digest(cfg ?? null) !== digest(config(root) ?? null))
@@ -1194,6 +1200,12 @@ function main() {
       ...summary,
     };
   };
+  if (rulesMode) {
+    const key = process.argv[4];
+    const rows = ruleList(current().bindings, rulePolicy);
+    output({rules: key ? rows.filter(row => row.key === key) : rows});
+    return;
+  }
   if (mode === "staged") {
     const a = staged(root, false, extra, documents, limited),
       b = staged(root, true, extra, documents, limited);
@@ -1270,6 +1282,7 @@ function main() {
       addedPolicy.some((f) => f.enforce === "deny")
     )
       process.exitCode = 1;
+    else if (diff.ask?.length) process.exitCode = 4;
     return;
   }
   if (!event) {
@@ -1323,8 +1336,12 @@ function main() {
       ];
       const mapRecordSummary = summarizeMapRecords(projectMap.records);
       const snap = buildAnalyzeSnapshot({
-        findings: result.findings,
-        policyFindings,
+        findings: result.findings.filter(f => ["deny", "advisory"].includes(ruleDecision(f))),
+        policyFindings: [
+          ...policyFindings,
+          ...result.findings.filter(f => ruleDecision(f) === "ask").map(f =>
+            ({ ...f, enforce: "ask" as const, message: "Pending owner decision. " + f.message })),
+        ],
         unknown: [
           ...result.unknown,
           ...compRes.gaps.map((g) => ({
@@ -1376,9 +1393,10 @@ function main() {
         },
       });
       const denied =
-        result.findings.some((f) => !f.advisory) ||
+        result.findings.some((f) => ruleDecision(f) === "deny") ||
         policyFindings.some((f) => f.enforce === "deny");
-      process.exitCode = denied ? 1 : result.unknown.length ? 3 : 0;
+      process.exitCode = denied ? 1 : result.findings.some(f => ruleDecision(f) === "ask")
+        ? 4 : result.unknown.length ? 3 : 0;
       return;
     }
     if (!["check", "map", "sync", "report"].includes(mode))
@@ -1433,7 +1451,9 @@ function main() {
           ]
         : [];
     if (mode === "report") {
-      output(saveReport(files, result, policyFindings));
+      const pending = result.findings.filter(f => ruleDecision(f) === "ask");
+      output({...saveReport(files, result, policyFindings), ...(pending.length ? {pending} : {})});
+      if (pending.length) process.exitCode = 4;
       return;
     }
     const summary = mode === "check" && process.argv.includes("--summary");
@@ -1451,6 +1471,7 @@ function main() {
             }
           : {
               ...result,
+              ...ruleAudit(result),
               inputs: undefined,
               methods: undefined,
               kept: undefined,
@@ -1460,9 +1481,10 @@ function main() {
     );
     if (mode === "check") {
       const denied =
-        result.findings.some((f) => !f.advisory) ||
+        result.findings.some((f) => ruleDecision(f) === "deny") ||
         policyFindings.some((f) => f.enforce === "deny");
-      process.exitCode = denied ? 1 : result.unknown.length ? 3 : 0;
+      process.exitCode = denied ? 1 : result.findings.some(f => ruleDecision(f) === "ask")
+        ? 4 : result.unknown.length ? 3 : 0;
     }
     return;
   }
@@ -1767,6 +1789,7 @@ function mightMutateStateDir(cmd: string): boolean {
     revisionLock ?? null,
     cfg,
     policy ?? null,
+    rulePolicy ?? null,
     hash(fs.readFileSync(path.join(__dirname, "engine.cjs"), "utf8")),
   ]);
   // A missing or damaged copy only costs time.
@@ -2087,6 +2110,7 @@ function mightMutateStateDir(cmd: string): boolean {
       });
       return deny(brief(diff, { showUnknown: true }));
     }
+    const askNotes: string[] = [];
     if (hasActivePolicy) {
       const cachedMap = safeReadMap()?.map;
       const beforePolRaw =
@@ -2133,8 +2157,13 @@ function mightMutateStateDir(cmd: string): boolean {
             rule: addedPolicy[0].rule,
           });
         }
-        return deny(formatPolicyFindings(addedPolicy), decision);
+        if (decision === "deny" || !diff.ask?.length)
+          return deny(formatPolicyFindings(addedPolicy), decision);
+        askNotes.push(formatPolicyFindings(addedPolicy));
       }
+    }
+    if (diff.ask?.length) {
+      return deny([brief(diff), ...askNotes].join("\n"), "ask");
     }
     const home = owner(
       b.inputs!.map((x) => x.consumer).sort((x, y) => y.length - x.length),
@@ -2179,6 +2208,7 @@ function mightMutateStateDir(cmd: string): boolean {
         hook === "PostToolUse" &&
         !["Write", "Edit"].includes(tool) &&
         previous.pending.length === 0 &&
+
         Object.keys(previous.previews).length === 0 &&
         fingerprint(currentFiles) === previous.view
       ) {
@@ -2186,7 +2216,7 @@ function mightMutateStateDir(cmd: string): boolean {
           expected: snapshotBaseline,
           contents: undefined,
           result: {
-            diff: { added: [], advisory: [], uncertain: [], unknown: [], reuse: [] },
+            diff: { added: [], advisory: [], uncertain: [], unknown: [], reuse: [] } as ReturnType<typeof compare>,
             pending: [],
             accepted: [],
             hidden: 0,
@@ -2195,6 +2225,7 @@ function mightMutateStateDir(cmd: string): boolean {
       }
       const now = current(currentFiles);
       off = switchedOff(previous.report, now, currentFiles, packs, undefined, revisions?.byRevision);
+      // PostToolUse confirms execution only. It cannot authorize a finding.
       const result = reconcile(previous.report, now, previous.pending);
       return {
         expected: snapshotBaseline,
@@ -2203,6 +2234,7 @@ function mightMutateStateDir(cmd: string): boolean {
           (hook !== "PostToolUse" && Object.keys(previous.previews).length > 0)
             ? checkpoint({
                 ...previous,
+
                 pending: result.pending,
                 previews: hook === "PostToolUse" ? previous.previews : {},
               })
@@ -2264,7 +2296,7 @@ function mightMutateStateDir(cmd: string): boolean {
       .join("\n");
     if (hook === "PostToolUse") return context(msg);
     if (
-      (diff.added.length || policyDenied || off.stopped.length) &&
+      (diff.added.length || diff.ask?.length || policyDenied || off.stopped.length) &&
       !event.stop_hook_active
     )
       stop(msg);

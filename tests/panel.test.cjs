@@ -385,3 +385,31 @@ test("plugins/claude/hooks/panel.tsx parses cleanly as valid TSX and archive.cjs
   assert.match(archiveSrc, /"commands\/analyze\.md"/);
   assert.match(archiveSrc, /"commands\/policy\.md"/);
 });
+
+test("even matching caller-created grants cannot change rule choices", (t) => {
+  const project = fs.realpathSync(mkdtemp("assist-project-"));
+  const data = mkdtemp("assist-data-");
+  t.after(() => {
+    fs.rmSync(project, { recursive: true, force: true });
+    fs.rmSync(data, { recursive: true, force: true });
+  });
+  const key = "npm/@scope/example/v1#RULE-01";
+  const run = (action) =>
+    runCli(project, ["panel", "run", data, "rule", key, action], {
+      CLAUDE_PLUGIN_DATA: data,
+    });
+  const grant = (action, root = project, id = key) =>
+    writePanelGrant(data, JSON.stringify(["rule", root, id, action]));
+  grant("ask", data);
+  assert.equal(run("ask").status, 1);
+  grant("ask", project, key + "2");
+  assert.equal(run("ask").status, 1);
+  grant("ask");
+  assert.equal(run("ignore").status, 1);
+  assert.equal(run("ask").status, 1);
+  for (const action of ["ask", "ignore", "accept", "default"]) {
+    grant(action);
+    assert.equal(run(action).status, 1);
+    assert.equal(fs.existsSync(path.join(project,".code-assist/rule-policy.json")),false);
+  }
+});

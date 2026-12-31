@@ -5,7 +5,8 @@ import { isBuiltin } from "node:module";
 import path from "node:path";
 import { compare as compareSemver, valid } from "semver";
 import { Files, Language, relative } from "./language";
-import { Pack, rules, scopeRules } from "./pack";
+import { resolveRuleAction, type RulePolicy } from "./rule-policy";
+import { Pack, packLocation, rules, scopeRules } from "./pack";
 import {
   append,
   Cause,
@@ -87,6 +88,8 @@ export {
 export type { RawSqlFinding, DtsFinding, CompositionFinding, CompositionGap };
 
 export type Settings = {
+  rulePolicy?: RulePolicy;
+  listRules?: boolean;
   revisionFor?: (consumer: string, dependency: string) =>
     { pack: Pack; key: string } | undefined;
   required?: string[];
@@ -491,8 +494,19 @@ export function analyze(
           .filter((r) => r.advisory || unverifiedRules.includes(r.id))
           .map((r) => r.id),
       );
+      const line = packLocation(p);
+      const decisions = new Map(checks.map(({ id }) => {
+        const key = line + "#" + id;
+        const publisher = resolveRuleAction(p.ruleDefaults?.[id]);
+        const override = settings.rulePolicy?.overrides[key];
+        return [id, { key, publisher, override, effective: resolveRuleAction(publisher, override) }];
+      }));
       const revisionKey = settings.revisionFor?.(consumer, p.dependency)?.key;
       const binding = {
+        ...(settings.listRules ? {ruleLine: {
+          line, defaults: p.ruleDefaults,
+          advisory: checks.filter(r=>r.advisory).map(r=>r.id),
+        }} : {}),
         target,
         evidence: release ? target : evidence,
         ruleEvidence: Object.fromEntries(
@@ -588,7 +602,9 @@ export function analyze(
           message,
           related = [],
         ) => {
+          const rulePolicy = decisions.get(rule.id);
           report.findings.push({
+            ...(rulePolicy?.override || p.ruleDefaults?.[rule.id] ? { rulePolicy } : {}),
             ...(partition ? { partition } : {}),
             ...(slot !== undefined ? { slot } : {}),
             ...(group ? { group } : {}),
@@ -859,6 +875,7 @@ export function analyze(
         report.evaluations.push({
           scope,
           ...result,
+          rulePolicy: decisions.get(result.rule),
           ...(advisory.has(result.rule) ? { advisory: true as const } : {}),
         });
       for (const [rule, count] of counts)

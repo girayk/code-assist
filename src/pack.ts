@@ -79,6 +79,8 @@ export function parsePack(input: unknown) {
   const ids = checks.map((x) => x.id);
   if (new Set(ids).size !== ids.length)
     throw Error("Duplicate rule in " + p.name);
+  for (const id of Object.keys(p.ruleDefaults ?? {}))
+    if (!ids.includes(id)) throw Error("Unknown default rule " + id);
   for (const r of checks)
     if (r.since && lower(r.evidenceVersion ?? p.version, r.since))
       throw Error("Rule " + r.id + " starts after its evidence in " + p.name);

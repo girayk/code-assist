@@ -312,3 +312,6 @@ Before ending a session or opening a PR:
 3. Update `CHANGELOG.md` (`[Unreleased]`) and this file (`docs/AGENT-CONTINUITY.md`) if behavior, contracts, state, or pitfalls changed.
 4. Update your own untracked session notes, if you keep any.
 5. Push only when explicitly requested by the user. Never publish to a marketplace or change repo visibility without explicit authorization.
+## Managed rule preferences
+
+See [managed rule policy](specs/managed-rule-policy.md) and its [proof plan](specs/managed-rule-policy-plan.md). Preserve the raw evaluator outcomes and stable pack line plus rule ID. Never authorize overrides from a panel grant. Keep producer pinning separate from the reader release.

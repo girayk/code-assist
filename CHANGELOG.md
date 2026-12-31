@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## [Unreleased]
 
+- Add signed pack rule defaults, project rule proposals and separate ignored-check reporting. See [managed rule policy](docs/specs/managed-rule-policy.md).
+
 ## [1.0.0-pre.3] - 2026-12-31
 
 ### Added

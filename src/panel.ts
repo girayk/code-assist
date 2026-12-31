@@ -1,3 +1,4 @@
+
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -356,6 +357,7 @@ export function applyPanelMutation(
   action: string,
   args: readonly string[],
 ): string {
+  if (action === "rule") throw Error("Rule preferences are read-only");
   if (action === "config") {
     const [key, rawVal] = args;
     const obj = readRawConfigObject(root);
