@@ -2299,6 +2299,6 @@ Advice for people and agents, grouped by topic. It never blocks. All keys and li
 }
 ```
 
-### Optional rule defaults (reader pre.4)
+## `ruleDefaults` (reader pre.4)
 
 A signed pack may map executable rule IDs in `ruleDefaults` to `accept`, `ignore` or `ask`. Project choices by pack line and ID override this map. Omission means accept under the existing evidence constraints. Defaults supply no evidence. Change IDs for changed executable semantics. Keep production packs free of this field until the released reader and producer compatibility gate support it. See [deployment](specs/managed-rule-deployment.md).
