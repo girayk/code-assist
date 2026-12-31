@@ -47,9 +47,13 @@ test("publisher and owner choices keep evidence and novelty independent", () => 
   const accepted = run(after, "accept");
   assert.equal(compare(original, accepted).added[0].rule, rule);
   const ignored = run(after, "ignore");
-  const raw = report => report.evaluations.map(({ rulePolicy, ...row }) => row);
+  const raw = (report) =>
+    report.evaluations.map(({ rulePolicy, ...row }) => row);
   assert.deepEqual(raw(ignored), raw(asked));
-  assert.equal(asked.evaluations.find(e => e.rule === rule).rulePolicy.effective, "ask");
+  assert.equal(
+    asked.evaluations.find((e) => e.rule === rule).rulePolicy.effective,
+    "ask",
+  );
   assert.equal(compare(original, ignored).ignored[0].rule, rule);
   assert.equal(compare(ignored, accepted).added.length, 0);
   assert.equal(compare(accepted, asked).ask?.length ?? 0, 0);
@@ -65,13 +69,29 @@ test("publisher and owner choices keep evidence and novelty independent", () => 
   assert.equal(compare(original, unknown).added.length, 0);
 });
 test("an advisory cannot become a blocking prompt", () => {
-  assert.equal(decideRuleFinding({advisory:true},"ask"),"advisory");
+  assert.equal(decideRuleFinding({ advisory: true }, "ask"), "advisory");
 });
-test("a project file cannot authorize itself",t=>{
-  const root = fs.mkdtempSync(path.join(os.tmpdir(),"fake-policy-"));
-  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
-  assert.equal(readRulePolicy(root),undefined);
-  fs.mkdirSync(path.join(root,".code-assist"));
-  fs.writeFileSync(path.join(root,".code-assist/rule-policy.json"),JSON.stringify({version:1,overrides:{[key]:"ignore"}}));
-  assert.throws(()=>readRulePolicy(root),/policy/i);
+test("a project file cannot authorize itself", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "fake-policy-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  assert.equal(readRulePolicy(root), undefined);
+  fs.mkdirSync(path.join(root, ".code-assist"));
+  fs.writeFileSync(
+    path.join(root, ".code-assist/rule-policy.json"),
+    JSON.stringify({ version: 1, overrides: { [key]: "ignore" } }),
+  );
+  assert.throws(() => readRulePolicy(root), /policy/i);
+});
+
+test("pending is distinct from failed and raw outcome is retained", () => {
+  const { summarize } = require("../.build/cli/summary");
+  const p = parsePack({ ...pack, ruleDefaults: { [rule]: "ask" } });
+  const report = analyze(after, [p]);
+  const totals = summarize(report).totals;
+  assert.equal(totals.pending, 1);
+  assert.equal(totals.violation, 0);
+  assert.equal(
+    report.evaluations.find((e) => e.rule === rule).outcome,
+    "violation",
+  );
 });

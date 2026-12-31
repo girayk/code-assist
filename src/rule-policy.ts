@@ -1,3 +1,5 @@
+import { managed } from "./managed-rules";
+import { isDeepStrictEqual } from "node:util";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
@@ -37,6 +39,12 @@ export function decideRuleFinding(f: Finding, effective: RuleAction) {
 export function reportedOutcome(row: Evaluation) {
   if (row.outcome === "unknown" || row.outcome === "inapplicable")
     return row.outcome;
+  if (
+    row.outcome === "violation" &&
+    !row.advisory &&
+    row.rulePolicy?.effective === "ask"
+  )
+    return "pending";
   return row.rulePolicy?.effective === "ignore" ? "ignored" : row.outcome;
 }
 
@@ -50,11 +58,66 @@ function policyPath(root: string) {
   if (st && !st.isDirectory()) throw Error("Invalid rule policy directory");
   return path.join(dir, "rule-policy.json");
 }
-export function readRulePolicy(root: string): RulePolicy | undefined {
-  const file = policyPath(root);
-  if (!fs.lstatSync(file, { throwIfNoEntry: false })) return;
-  throw Error("Unverified rule policy. Owner enrollment required.");
+const record = z
+  .object({
+    project: z.string(),
+    epoch: z.number().int().positive(),
+    policy: policySchema,
+  })
+  .strict();
+function ownerState(root: string, dir: string) {
+  const state = record.parse(readRegularJson(path.join(dir, "current.json")));
+  if (
+    state.project !== root ||
+    !isDeepStrictEqual(
+      state.policy,
+      policySchema.parse(readRegularJson(policyPath(root))),
+    )
+  )
+    throw Error("Managed rule policy mismatch. Restore the owner mirror.");
+  return state;
 }
+export function readRulePolicy(root: string): RulePolicy | undefined {
+  const dir = managed(root);
+  if (dir) return ownerState(root, dir).policy;
+  if (fs.lstatSync(policyPath(root), { throwIfNoEntry: false }))
+    throw Error("Unverified rule policy. Owner enrollment required.");
+}
+export function policyEpoch(root: string) {
+  const dir = managed(root);
+  return dir ? ownerState(root, dir).epoch : 0;
+}
+export function ownerUpdate(root: string, key?: string, action?: string) {
+  const dir = managed(root);
+  if (!dir) throw Error("Rule changes require an enrolled owner terminal");
+  const lock = path.join(dir, "writing");
+  fs.mkdirSync(lock);
+  try {
+    const current = path.join(dir, "current.json");
+    const mirror = policyPath(root);
+    const old = key ? ownerState(root, dir) : undefined;
+    if (!old && (fs.existsSync(current) || fs.existsSync(mirror)))
+      throw Error("Already enrolled or untrusted policy present");
+    const policy: RulePolicy = old?.policy ?? { version: 1, overrides: {} };
+    if (key) {
+      keySchema.parse(key);
+      if (action === "default") delete policy.overrides[key];
+      else policy.overrides[key] = actionSchema.parse(action);
+    }
+    policy.overrides = Object.fromEntries(
+      Object.entries(policy.overrides).sort(([a], [b]) => (a < b ? -1 : 1)),
+    );
+    const next = { project: root, epoch: (old?.epoch ?? 0) + 1, policy };
+    if (Buffer.byteLength(JSON.stringify(next, null, 2)) > 2000000)
+      throw Error("Oversized policy");
+    writeAtomicJson(current, next, 0o600);
+    writeAtomicJson(mirror, policy);
+    return next;
+  } finally {
+    fs.rmdirSync(lock);
+  }
+}
+
 export function ruleList(bindings: Binding[], policy?: RulePolicy) {
   const active = bindings.flatMap((b) =>
     b.ruleLine

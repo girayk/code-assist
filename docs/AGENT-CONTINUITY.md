@@ -1,5 +1,9 @@
 # Agent Continuity & Engineering Playbook
 
+## Managed policy (pre.4 candidate)
+
+Read the [deployment gates](specs/managed-rule-deployment.md) before activation. The packs producer remains pinned to pre.3. Release and validate a compatible reader before introducing defaults.
+
 ## Independent pack lifecycle (pre.3 candidate)
 
 See the [registry specification](specs/external-pack-registry.md). The reader selects compatible revisions per consumer. Keep the frozen bootstrap checkout separate from the current catalog under test. Release and pin the reader before channel bootstrap. Project rule overrides and publisher defaults are deferred. Existing enforcement and ordinary shell permission behavior remain unchanged.

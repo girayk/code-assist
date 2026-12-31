@@ -27,6 +27,7 @@ const NAMES: Record<ReportedOutcome, string> = {
   unknown: "Open",
   inapplicable: "Not applicable",
   ignored: "Ignored",
+  pending: "Pending",
 };
 const ORDER = Object.keys(NAMES) as ReportedOutcome[];
 const HEADER = "| " + ORDER.map((x) => NAMES[x]).join(" | ") + " |";
@@ -76,7 +77,7 @@ function groups<T>(rows: readonly T[], key: (row: T) => string) {
 }
 type Totals = Record<ReportedOutcome, number>;
 function tally(rows: readonly Evaluation[]): Totals {
-  const totals = { violation: 0, pass: 0, unknown: 0, inapplicable: 0, ignored: 0 };
+  const totals = { violation: 0, pass: 0, unknown: 0, inapplicable: 0, ignored: 0, pending: 0 };
   for (const row of rows) totals[reportedOutcome(row)]++;
   return totals;
 }
@@ -165,7 +166,7 @@ export function buildProjectReport(input: ReportInput) {
 
   const list =
     [
-      "library,rule,outcome,file,line,reason,rawOutcome,action",
+      "library,rule,outcome,file,line,reason,rawOutcome,action,publisher,override",
       ...checks.map((x) =>
         [
           library(x.rule),
@@ -176,6 +177,8 @@ export function buildProjectReport(input: ReportInput) {
           reasonText(x),
           x.outcome,
           x.rulePolicy?.effective ?? "accept",
+          x.rulePolicy?.publisher ?? "accept",
+          x.rulePolicy?.override ?? "",
         ]
           .map(cell)
           .join(","),
@@ -251,6 +254,7 @@ export function buildProjectReport(input: ReportInput) {
     const meaning: Record<ReportedOutcome, string> = {
       violation: "Code Assist found that the code breaks the rule",
       pass: "The code follows the rule",
+      pending: "A proven violation requires an owner decision for a new edit.",
       ignored: "Policy skips enforcement. The original outcome is in the list of checks.",
       unknown:
         "The source does not show enough to decide, so nothing is reported",
@@ -276,7 +280,7 @@ export function buildProjectReport(input: ReportInput) {
   }
   if (found) {
     w("## Findings", "");
-    if (!totals.ignored && report.findings.length !== totals.violation)
+    if (!totals.pending && !totals.ignored && report.findings.length !== totals.violation)
       w(
         `The ${count(totals.violation, "failed check")} led to ${count(report.findings.length, "finding")}, because a check can point to more than one place.`,
         "",
@@ -637,6 +641,7 @@ export function buildProjectReport(input: ReportInput) {
       checks: checks.length,
       failed: totals.violation,
       ignored: totals.ignored,
+      pendingChecks: totals.pending,
       passed: totals.pass,
       open: totals.unknown,
       notApplicable: totals.inapplicable,

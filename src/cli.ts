@@ -25,7 +25,8 @@ import {
   writePackUpdateStatus,
 } from "./registry";
 import { append, hash, Report, Finding, sourceFile } from "./model";
-import { readRulePolicy, ruleList, ruleDecision, ruleAudit } from "./rule-policy";
+import { challenge, consume, managed, profile } from "./managed-rules";
+import { ownerUpdate, policyEpoch, readRulePolicy, ruleList, ruleDecision, ruleAudit } from "./rule-policy";
 import { compare, openPasses, reconcile } from "./reconcile";
 import {
   mapFilesEqual,
@@ -178,7 +179,17 @@ function main() {
     return;
   }
   const rulesMode = mode === "policy" && process.argv[3] === "rule";
-  if (rulesMode && process.argv.length > 5) stop("Owner enrollment required");
+  if (mode === "policy" && process.argv[3] === "profile") {
+    output(profile(root));
+    return;
+  }
+  if (mode === "policy" && process.argv[3] === "enroll") {
+    if (process.argv.length !== 4 || !config(root)) stop("Initialize project before owner enrollment");
+    output(ownerUpdate(root));
+    return;
+  }
+  if (rulesMode && process.argv.length > 5 && !managed(root))
+    stop("Rule changes require an enrolled owner terminal");
   if (mode === "policy" && !rulesMode) {
     const sub = process.argv[3] ?? "show";
     const currentPolicy = readPolicy(root);
@@ -588,6 +599,7 @@ function main() {
       .catch(fail);
     return;
   }
+  if (!cfg && (rulesMode || (event && managed(root)))) stop("Managed project must remain initialized");
   if (!cfg && !panelAnalyzeMode) {
     if (!event) output({ enabled: false });
     return;
@@ -811,6 +823,7 @@ function main() {
   const packRelease =
     revisionLock?.release ?? existingLock?.release ?? activeCfg.registry?.release ?? DEFAULT_REGISTRY.release;
   const policy = readPolicy(root);
+  const epoch = policyEpoch(root);
   const rulePolicy = readRulePolicy(root);
   const safeReadMap = () => {
     try {
@@ -1138,8 +1151,10 @@ function main() {
     return checkedFiles(files, report);
   };
   const checkSettings = () => {
-    if (digest(rulePolicy ?? null) !== digest(readRulePolicy(root) ?? null))
+    if (epoch !== policyEpoch(root) || digest(rulePolicy ?? null) !== digest(readRulePolicy(root) ?? null))
       stop("Rule policy changed during analysis");
+    if (!revisionLock && digest(existingLock ?? null) !== digest(readPacksLock(root) ?? null))
+      stop("Legacy pack lock changed during analysis");
     if (digest(revisionLock ?? null) !== digest(readRevisionLock(root) ?? null))
       stop("Pack lock changed during analysis");
     if (digest(cfg ?? null) !== digest(config(root) ?? null))
@@ -1203,7 +1218,13 @@ function main() {
   if (rulesMode) {
     const key = process.argv[4];
     const rows = ruleList(current().bindings, rulePolicy);
-    output({rules: key ? rows.filter(row => row.key === key) : rows});
+    if (process.argv.length > 5) {
+      const action = process.argv[5];
+      if (process.argv.length !== 6 || !key || !rows.some(row => row.key === key && (row.active || action === "default")))
+        stop("Expected one known rule or a retired override to reset");
+      checkSettings();
+      output(ownerUpdate(root, key, action));
+    } else output({rules: key ? rows.filter(row => row.key === key) : rows});
     return;
   }
   if (mode === "staged") {
@@ -1789,7 +1810,7 @@ function mightMutateStateDir(cmd: string): boolean {
     revisionLock ?? null,
     cfg,
     policy ?? null,
-    rulePolicy ?? null,
+    rulePolicy ?? null, epoch, existingLock ?? null,
     hash(fs.readFileSync(path.join(__dirname, "engine.cjs"), "utf8")),
   ]);
   // A missing or damaged copy only costs time.
@@ -2163,7 +2184,15 @@ function mightMutateStateDir(cmd: string): boolean {
       }
     }
     if (diff.ask?.length) {
-      return deny([brief(diff), ...askNotes].join("\n"), "ask");
+      const dir = managed(root);
+      const reason = [brief(diff), ...askNotes].join("\n");
+      if (!dir || (previous && previous.view !== beforeView))
+        return deny(reason + "\nPending owner decision. Start a verified manual session on the current view.");
+      verify(before,file);
+      const nonce = challenge(dir,event,{root,revision,before:beforeView,
+        after:fingerprint(proposed),findings:diff.ask});
+      if (!nonce) return deny(reason + "\nPending owner decision. Unsupported or repeated request.");
+      return deny(reason + "\nReview this edit once. Request " + nonce, "ask");
     }
     const home = owner(
       b.inputs!.map((x) => x.consumer).sort((x, y) => y.length - x.length),
@@ -2208,7 +2237,6 @@ function mightMutateStateDir(cmd: string): boolean {
         hook === "PostToolUse" &&
         !["Write", "Edit"].includes(tool) &&
         previous.pending.length === 0 &&
-
         Object.keys(previous.previews).length === 0 &&
         fingerprint(currentFiles) === previous.view
       ) {
@@ -2225,8 +2253,24 @@ function mightMutateStateDir(cmd: string): boolean {
       }
       const now = current(currentFiles);
       off = switchedOff(previous.report, now, currentFiles, packs, undefined, revisions?.byRevision);
-      // PostToolUse confirms execution only. It cannot authorize a finding.
+      // A post event alone has no authority. Only a previously challenged,
+      // exact transition inside the enrolled manual profile can be acknowledged.
       const result = reconcile(previous.report, now, previous.pending);
+      if (hook === "PostToolUse" && result.diff.ask?.length && !result.diff.added.length &&
+          event.tool_response && typeof event.tool_response === "object") {
+        const dir = managed(root);
+        if (dir && consume(dir,event,{root,revision,before:previous.view,
+            after:fingerprint(currentFiles),findings:result.diff.ask})) {
+          const confirmed = new Set(result.diff.ask);
+          // Acknowledgement covers only the matched Ask set. Preserve any
+          // unrelated pending violations and never accept another tool call.
+          const findings = [...previous.report.findings, ...confirmed];
+          result.pending = result.pending.filter(f => !confirmed.has(f));
+          delete result.diff.ask;
+          return {expected:snapshotBaseline,contents:checkpoint({...previous,pending:result.pending,
+            report:{...previous.report,findings},previews:{}}),result};
+        }
+      }
       return {
         expected: snapshotBaseline,
         contents:
@@ -2234,7 +2278,6 @@ function mightMutateStateDir(cmd: string): boolean {
           (hook !== "PostToolUse" && Object.keys(previous.previews).length > 0)
             ? checkpoint({
                 ...previous,
-
                 pending: result.pending,
                 previews: hook === "PostToolUse" ? previous.previews : {},
               })

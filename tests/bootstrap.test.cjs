@@ -19,7 +19,7 @@ test("required engine pipelines use the identical frozen packs commit", () => {
 });
 test("reader capability has a distinct consistent version", () => {
   const v = require("../package.json").version;
-  assert.ok(require("semver").gt(v, "1.0.0-pre.2"));
+  assert.ok(require("semver").gt(v, "1.0.0-pre.3"));
   for (const actual of [
     require("../package-lock.json").version,
     require("../package-lock.json").packages[""].version,

@@ -14,6 +14,7 @@ function summarize(report: Report) {
     inapplicable: 0,
     violation: 0,
     ignored: 0,
+    pending: 0,
   });
   const totals = counts();
   const scopes = new Map<string, typeof totals>();
