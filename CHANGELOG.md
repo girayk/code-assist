@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## [Unreleased]
 
+## [1.0.0-pre.3] - 2026-12-31
+
+### Added
 - Added signed, immutable pack revisions selected per dependency consumer. Compatible updates can ship without rebuilding the engine. Existing locks remain usable. See the [registry specification](docs/specs/external-pack-registry.md).
 
 ## [1.0.0-pre.2] - 2026-12-28
