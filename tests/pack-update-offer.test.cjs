@@ -124,3 +124,31 @@ test("the panel ignores a stored offer of an older release", (t) => {
   assert.equal(store(NEWER, "v2099.02.01").hasUpdate, true);
   assert.equal(store("stable-1", "stable-2").hasUpdate, true);
 });
+
+test("legacy Latest ignores redirects to catalog channels and non-date tags", async (t) => {
+  let tag;
+  t.mock.method(globalThis, "fetch", async () => ({
+    headers: new Headers({
+      location:
+        "https://github.com/girayk/code-assist-packs/releases/tag/" + tag,
+    }),
+  }));
+  const latest = () =>
+    discoverLatestRelease(
+      DEFAULT_REGISTRY.url,
+      DEFAULT_REGISTRY.release,
+      Date.now() + 1000,
+    );
+  for (tag of [
+    "catalog-v2",
+    "catalog-2099.01.01.1",
+    "stable",
+    "v2099",
+    "v2099.12",
+    "v2099.02.30",
+    "v2099.02.01.1.2",
+  ])
+    assert.equal(await latest(), DEFAULT_REGISTRY.release);
+  tag = "v2099.02.01.2";
+  assert.equal(await latest(), tag);
+});

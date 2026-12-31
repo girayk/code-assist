@@ -87,6 +87,8 @@ export {
 export type { RawSqlFinding, DtsFinding, CompositionFinding, CompositionGap };
 
 export type Settings = {
+  revisionFor?: (consumer: string, dependency: string) =>
+    { pack: Pack; key: string } | undefined;
   required?: string[];
   budget?: number;
   // Report a package that cannot be analyzed instead of throwing.
@@ -174,6 +176,9 @@ export function analyze(
     packs.flatMap((p) =>
       (p.files?.trees ?? []).map((t) => ({
         dependency: p.dependency,
+        selected: settings.revisionFor
+          ? (consumer: string) => settings.revisionFor!(consumer,p.dependency)?.pack === p
+          : undefined,
         roots: t.roots,
         rootOnly: t.rootOnly,
       })),
@@ -251,7 +256,10 @@ export function analyze(
     };
     const active = new Map<Pack, Record<string, string>>();
     for (const dep of Object.keys(deps).sort()) {
-      const candidates = packs.filter((p) => p.dependency === dep);
+      const selected = settings.revisionFor?.(consumer, dep);
+      const candidates = settings.revisionFor
+        ? selected && selected.pack.dependency === dep ? [selected.pack] : []
+        : packs.filter((p) => p.dependency === dep);
       if (!candidates.length) {
         report.unsupported.push(
           path.posix.join(consumer, "package.json") + " " + dep,
@@ -483,6 +491,7 @@ export function analyze(
           .filter((r) => r.advisory || unverifiedRules.includes(r.id))
           .map((r) => r.id),
       );
+      const revisionKey = settings.revisionFor?.(consumer, p.dependency)?.key;
       const binding = {
         target,
         evidence: release ? target : evidence,
@@ -503,6 +512,10 @@ export function analyze(
         pack,
         version: target[p.dependency],
         revision: hash(JSON.stringify([p, target])),
+        ...(revisionKey && {
+          revisionKey,
+          packVersion: revisionKey.slice(revisionKey.lastIndexOf("@") + 1),
+        }),
         rules: checks.map((r) => r.id),
       };
       report.bindings.push(binding);

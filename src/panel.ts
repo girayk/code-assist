@@ -16,6 +16,7 @@ import {
   isNewerRelease,
   isPackUpdateDue,
   readPacksLock,
+  readRevisionLock,
   readPackUpdateStatus,
 } from "./registry";
 import { config } from "./workspace";
@@ -145,7 +146,7 @@ export function readPanelState(
   }
   const lock = (() => {
     try {
-      return readPacksLock(resolved);
+      return readRevisionLock(resolved) ?? readPacksLock(resolved);
     } catch {
       return undefined;
     }
@@ -199,7 +200,7 @@ export function readPanelState(
       ? null
       : recorded;
   const isDefaultRepo = Boolean(
-    lock?.url.startsWith(
+    lock?.lockVersion === 1 && lock.url.startsWith(
       "https://raw.githubusercontent.com/girayk/code-assist-packs/",
     ),
   );
@@ -245,6 +246,7 @@ export function readPanelState(
     lock,
     new Set(packUpdate.updatedPacks),
     new Set(packUpdate.newPacks),
+    parsedCfg?.registry?.publicKey,
   );
 
   return {

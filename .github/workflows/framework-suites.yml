@@ -40,6 +40,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: girayk/code-assist-packs
+          ref: 68be6b45782ab52476f761ca41a60bb8d701806d
           path: packs
       - uses: actions/setup-node@v7
         with:

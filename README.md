@@ -92,7 +92,7 @@ em.execute("UPDATE users SET ...");        // raw SQL outside *.repository.ts
 
 2. Open any JavaScript or TypeScript project and click **Initialize** in the `code-assist` bar above the prompt (or run `/code-assist:init`).
 
-   It detects your lockfile, fetches the latest signed packs for your dependencies, and writes `.code-assist/config.json` + `.code-assist/packs-lock.json`.
+   It detects your lockfile, fetches the latest signed packs for your dependencies, and writes `.code-assist/config.json` + the project pack lock (`.code-assist/packs-lock.v2.json` or legacy `.code-assist/packs-lock.json`).
 
 3. Click **↻ Analyze** anytime to scan the whole project, inspect findings, and send one-click **Fix** or **Fix all** prompts straight into the prompt box. Open **Packs** to browse active packs and docs, or **Rules** / **⚙ Settings** to tune project standards — no commands to memorize.
 
@@ -124,8 +124,8 @@ See [action.yml](action.yml) for all inputs (`working-directory`, `sync`, `summa
 <summary><strong>CLI commands (optional — for scripting, pre-commit hooks, or headless use)</strong></summary>
 
 ```sh
-node plugins/claude/dist/cli.cjs init                  # detect deps, download packs, write packs-lock.json
-node plugins/claude/dist/cli.cjs sync                  # fetch exact packs pinned in packs-lock.json
+node plugins/claude/dist/cli.cjs init                  # detect deps, download packs, write project pack lock
+node plugins/claude/dist/cli.cjs sync                  # fetch exact packs pinned in the project lock
 node plugins/claude/dist/cli.cjs sync --offline        # verify cache without network access
 node plugins/claude/dist/cli.cjs report                # readable report in .code-assist/report/
 node plugins/claude/dist/cli.cjs analyze --update-map  # full check + refresh .code-assist/map.jsonl
@@ -151,7 +151,7 @@ Framework and library checks work out of the box once you initialize. When you a
 - **Vocabulary & naming:** Keeps verbs (`create`/`get`/`update`/`delete` vs. `insert`/`fetch`) and domain terms consistent, with human-approved overrides in `.code-assist/policy.json`.
 - **Human-owned settings:** The agent can never silently edit `.code-assist/policy.json` or turn off rules on its own.
 
-*(Commit `.code-assist/config.json`, `.code-assist/packs-lock.json`, and `.code-assist/policy.json`. Committing `.code-assist/map.jsonl` is recommended. Keep `.code-assist/state/` local.)*
+*(Commit `.code-assist/config.json`, the project pack lock (`.code-assist/packs-lock.v2.json` or legacy `.code-assist/packs-lock.json`), and `.code-assist/policy.json`. Committing `.code-assist/map.jsonl` is recommended. Keep `.code-assist/state/` local.)*
 
 ---
 
@@ -163,6 +163,8 @@ Framework and library checks work out of the box once you initialize. When you a
 - **Quiet until you opt in:** Does nothing in a repo until you initialize it, and never blocks you on old issues you didn't touch.
 
 ---
+
+After the signed revision channel launches, existing projects can run `init --migrate` to select independent pack revisions. Keep both locks for older clients. See the [registry specification](docs/specs/external-pack-registry.md).
 
 ## Supported stacks & packs
 
@@ -180,6 +182,7 @@ Requires Node 22.14+ (and `zip` for packaging). Packs are maintained in [code-as
 
 ```sh
 git clone https://github.com/girayk/code-assist-packs.git packs
+git -C packs checkout --detach "$(node -p "require('./scripts/bootstrap.json').commit")"
 npm ci --ignore-scripts
 npm run test:decisions   # fast feedback loop
 npm run test:catalog     # cases of all packs, needs a code-assist-packs checkout (CODE_ASSIST_PACKS)

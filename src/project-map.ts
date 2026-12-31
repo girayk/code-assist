@@ -189,6 +189,7 @@ export function indexConsumerMap(
   files: Record<string, string>,
   packs: readonly Pack[] = [],
   mapConfig?: MapConfig,
+  packDigest?: string,
 ): MapRecord[] {
   // How a project names its files and classes is known only from its policy.
   const entitySuffixes = mapConfig?.entityFileSuffixes ?? [];
@@ -214,6 +215,7 @@ export function indexConsumerMap(
       consumer,
       file: f,
       sha256: hash(files[f] ?? ""),
+      ...(packDigest && {packDigest}),
     });
   }
   const checker = lang.checker;

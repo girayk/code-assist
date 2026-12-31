@@ -34,7 +34,13 @@ function assertSafeBaseUrl(raw: string) {
   return raw.replace(/\/+$/, "");
 }
 
-async function fetchText(url: string, deadline: number): Promise<string> {
+export class RegistryHttpError extends Error {
+  constructor(readonly url: string, readonly status: number) {
+    super(`Failed to fetch ${url} (HTTP ${status})`);
+  }
+}
+
+export async function fetchText(url: string, deadline: number): Promise<string> {
   const remaining = deadline - Date.now();
   if (remaining <= 0) throw Error("Pack sync timed out");
   const parsed = new URL(url);
@@ -55,7 +61,7 @@ async function fetchText(url: string, deadline: number): Promise<string> {
   if (headers.Authorization && [401, 403, 404].includes(response.status))
     response = await fetch(url, { signal });
   if (!response.ok)
-    throw Error(`Failed to fetch ${url} (HTTP ${response.status})`);
+    throw new RegistryHttpError(url, response.status);
   return response.text();
 }
 
@@ -244,28 +250,7 @@ export function loadLockedPacks(
   for (const [name, entry] of Object.entries(lock.packs).sort(([a], [b]) =>
     a < b ? -1 : a > b ? 1 : 0,
   )) {
-    for (const file of Object.keys(entry.files)) {
-      if (!file.startsWith(entry.path + "/"))
-        throw Error("Locked file escapes pack path: " + file);
-    }
-    if (!fs.existsSync(path.join(packsDir, entry.path, "pack.json")))
-      throw Error(
-        `Locked pack ${name} is not cached. Run "cli.cjs sync" (or "init") first.`,
-      );
-    const loaded = loadPackEntry(packsDir, entry.path);
-    if (loaded.pack.name !== name)
-      throw Error(`Locked pack name mismatch: expected ${name}, got ${loaded.pack.name}`);
-    const expectedFiles = Object.keys(entry.files).sort();
-    if (
-      loaded.files.length !== expectedFiles.length ||
-      loaded.files.some((f, i) => f !== expectedFiles[i])
-    )
-      throw Error("Cached pack file list mismatch: " + name);
-    for (const [rel, expected] of Object.entries(entry.files)) {
-      const content = readPlainUtf8(path.join(packsDir, rel));
-      if (content === undefined || hash(content) !== expected)
-        throw Error("Cached pack file digest mismatch: " + rel);
-    }
+    const loaded = loadVerifiedPack(packsDir, { name, ...entry });
     packs.push(loaded.pack);
     guideHashes[name] = hash(renderGuide(loaded.pack));
   }
@@ -330,3 +315,30 @@ export {
   loadOrFetchIndex,
   ensurePacksInCache,
 };
+
+export function loadVerifiedPack(packsDir: string, entry: CacheTarget) {
+  const name = entry.name;
+  for (const file of Object.keys(entry.files)) {
+    if (!file.startsWith(entry.path + "/"))
+      throw Error("Locked file escapes pack path: " + file);
+  }
+  if (!fs.existsSync(path.join(packsDir, entry.path, "pack.json")))
+    throw Error(
+      `Locked pack ${name} is not cached. Run "cli.cjs sync" (or "init") first.`,
+    );
+  const loaded = loadPackEntry(packsDir, entry.path);
+  if (loaded.pack.name !== name)
+    throw Error(`Locked pack name mismatch: expected ${name}, got ${loaded.pack.name}`);
+  const expectedFiles = Object.keys(entry.files).sort();
+  if (
+    loaded.files.length !== expectedFiles.length ||
+    loaded.files.some((f, i) => f !== expectedFiles[i])
+  )
+    throw Error("Cached pack file list mismatch: " + name);
+  for (const [rel, expected] of Object.entries(entry.files)) {
+    const content = readPlainUtf8(path.join(packsDir, rel));
+    if (content === undefined || hash(content) !== expected)
+      throw Error("Cached pack file digest mismatch: " + rel);
+  }
+  return loaded;
+}

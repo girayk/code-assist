@@ -133,8 +133,8 @@ Across two views, the engine compares the **count** of each identity (multiset d
 
 | Entry point | Network | Purpose |
 | --- | --- | --- |
-| `init` | Yes (unless `--offline`) | Detect consumers & lockfiles, download matching packs, create `.code-assist/config.json` and `.code-assist/packs-lock.json` |
-| `sync` / `sync --offline` | Yes (unless `--offline`) | Download and verify exact packs from `.code-assist/packs-lock.json` (or workspace deps) |
+| `init` | Yes (unless `--offline`) | Detect consumers & lockfiles, download matching packs, create `.code-assist/config.json` and the project pack lock (`.code-assist/packs-lock.v2.json` or legacy `.code-assist/packs-lock.json`) |
+| `sync` / `sync --offline` | Yes (unless `--offline`) | Download and verify exact packs from the project pack lock (`.code-assist/packs-lock.v2.json` or legacy `.code-assist/packs-lock.json`) (or workspace deps) |
 | `check` / `check --summary` | Never | Analyze the current working tree (exit `0` / `1` / `2` / `3`) |
 | `map` | Never | Output the derived project map for owner review (`.code-assist/map.json`) |
 | `staged` | Never | Compare Git `HEAD` vs. staged index (usable in pre-commit scripts) |

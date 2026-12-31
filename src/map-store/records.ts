@@ -32,6 +32,7 @@ export type FileRecord = {
   consumer: string;
   file: string;
   sha256: string;
+  packDigest?: string;
 };
 
 export type EntityRecord = {

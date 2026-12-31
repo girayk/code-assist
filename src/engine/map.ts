@@ -11,23 +11,42 @@ import type { MapConfig } from "../policy";
 import { byOwner, consumers, StopError, unchecked } from "../packages";
 import { defaultBudget } from "./inputs";
 
+type MapOptions = {
+  packRelease?: string;
+  budget?: number;
+  packsForConsumer?: (consumer: string) => readonly Pack[];
+  revisionKey?: (pack: Pack) => string;
+  packs?: readonly Pack[];
+  mapConfig?: MapConfig;
+};
+
+function selection(options: MapOptions, consumer: string) {
+  const packs = options.packsForConsumer
+    ? options.packsForConsumer(consumer)
+    : (options.packs ?? []);
+  const packDigest = options.packsForConsumer
+    ? hash(
+        JSON.stringify([
+          packs.map((p) => options.revisionKey?.(p) ?? p),
+          options.mapConfig,
+        ]),
+      )
+    : undefined;
+  return { packs, packDigest };
+}
+
 export function buildProjectMap(
   files: Files,
-  options: {
-    packRelease?: string;
-    budget?: number;
-    packs?: readonly Pack[];
-    mapConfig?: MapConfig;
-  } = {},
+  options: MapOptions = {},
 ): ProjectMap {
   const names = Object.keys(files).sort();
   const manifests = consumers(files, names);
   const roots = [...manifests.keys()].sort((a, b) => b.length - a.length);
   const own = byOwner(roots, names);
   const records: MapRecord[] = [];
-  const packs = options.packs ?? [];
   for (const consumer of roots) {
     if (unchecked(files, consumer)) continue;
+    const { packs, packDigest } = selection(options, consumer);
     const paths = own.get(consumer)!;
     let remaining = options.budget ?? defaultBudget(files, paths);
     const tick = () => {
@@ -36,7 +55,15 @@ export function buildProjectMap(
     const lang = new Language(files, consumer, paths, tick, false);
     append(
       records,
-      indexConsumerMap(lang, consumer, paths, files, packs, options.mapConfig),
+      indexConsumerMap(
+        lang,
+        consumer,
+        paths,
+        files,
+        packs,
+        options.mapConfig,
+        packDigest,
+      ),
     );
   }
   return assembleProjectMap(records, options.packRelease);
@@ -45,23 +72,19 @@ export function buildProjectMap(
 export function updateProjectMapIncremental(
   files: Files,
   existing: ProjectMap | undefined,
-  options: {
-    packRelease?: string;
-    budget?: number;
-    packs?: readonly Pack[];
-    mapConfig?: MapConfig;
-  } = {},
+  options: MapOptions = {},
 ): { map: ProjectMap; changed: boolean; updatedConsumers: string[] } {
   if (!existing) {
     const map = buildProjectMap(files, options);
-    const updatedConsumers = [...new Set(map.records.map((r) => r.consumer))].sort();
+    const updatedConsumers = [
+      ...new Set(map.records.map((r) => r.consumer)),
+    ].sort();
     return { map, changed: true, updatedConsumers };
   }
   const names = Object.keys(files).sort();
   const manifests = consumers(files, names);
   const roots = [...manifests.keys()].sort((a, b) => b.length - a.length);
   const own = byOwner(roots, names);
-  const packs = options.packs ?? [];
   const rootSet = new Set(roots);
 
   const priorFilesByConsumer = new Map<string, Map<string, string>>();
@@ -83,7 +106,9 @@ export function updateProjectMapIncremental(
     }
   }
 
-  let changed = (existing.meta.packRelease ?? undefined) !== (options.packRelease ?? undefined);
+  let changed =
+    (existing.meta.packRelease ?? undefined) !==
+    (options.packRelease ?? undefined);
   for (const oldConsumer of priorRecordsByConsumer.keys()) {
     if (!rootSet.has(oldConsumer)) changed = true;
   }
@@ -95,10 +120,18 @@ export function updateProjectMapIncremental(
       if (priorRecordsByConsumer.has(consumer)) changed = true;
       continue;
     }
+    const { packs, packDigest } = selection(options, consumer);
     const paths = own.get(consumer)!;
     const eligible = paths.filter(isEligibleMapSource);
-    const priorFiles = priorFilesByConsumer.get(consumer) ?? new Map<string, string>();
-    let dirty = eligible.length !== priorFiles.size;
+    const priorFiles =
+      priorFilesByConsumer.get(consumer) ?? new Map<string, string>();
+    let dirty =
+      eligible.length !== priorFiles.size ||
+      (!options.packsForConsumer &&
+        existing.meta.packRelease !== options.packRelease) ||
+      !!priorRecordsByConsumer
+        .get(consumer)
+        ?.some((r) => r.kind === "file" && r.packDigest !== packDigest);
     if (!dirty) {
       for (const f of eligible) {
         if (priorFiles.get(f) !== hash(files[f] ?? "")) {
@@ -120,7 +153,15 @@ export function updateProjectMapIncremental(
     const lang = new Language(files, consumer, paths, tick, false);
     append(
       nextRecords,
-      indexConsumerMap(lang, consumer, paths, files, packs, options.mapConfig),
+      indexConsumerMap(
+        lang,
+        consumer,
+        paths,
+        files,
+        packs,
+        options.mapConfig,
+        packDigest,
+      ),
     );
   }
 
