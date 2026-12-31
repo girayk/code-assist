@@ -5,6 +5,12 @@ import type { CompositionFinding, DtsFinding, RawSqlFinding } from "./engine";
 import { loadPacks, packLocation } from "./pack";
 import {
   cacheRoot,
+  checkRevisionUpdates,
+  initRevisionProject,
+  initDefaultProject,
+  loadRevisionPacks,
+  readRevisionLock,
+  syncRevisionLock,
   checkPackUpdates,
   DEFAULT_REGISTRY,
   initProject,
@@ -244,6 +250,34 @@ function main() {
     opts?: { offline?: boolean; timeoutMs?: number },
   ): Promise<{ message: string; updated: boolean }> {
     const curCfg = config(root);
+    const revision = readRevisionLock(root);
+    if (revision) {
+      const { inspectReleases } = require("./engine.cjs") as typeof import("./engine");
+      const options = {
+        root, consumers: inspectReleases(readManifestFiles(root)),
+        channelUrl: revision.channelUrl, publicKey: curCfg?.registry?.publicKey,
+        timeoutMs: opts?.timeoutMs ?? curCfg?.registry?.timeoutMs,
+        offline: opts?.offline, autoSync: curCfg?.registry?.autoSync,
+      };
+      if (!apply) {
+        const status = await checkRevisionUpdates(options);
+        return { updated: false, message: status.hasUpdate
+          ? "code-assist · pack updates available: " + [...status.updatedPacks, ...status.newPacks].join(", ")
+          : "code-assist · packs are current." };
+      }
+      const result = await initRevisionProject(options);
+      if (result.missing.length) throw Error("Missing revisions: " + result.missing.join(", "));
+      writePackUpdateStatus(root, {
+        checkedAt: new Date().toISOString(), lockedRelease: result.release,
+        latestRelease: result.release, latestUrl: revision.channelUrl,
+        updatedPacks: [], newPacks: [], hasUpdate: false,
+      });
+      return {
+        updated: result.release !== revision.release || result.changes.length > 0,
+        message: "code-assist · " + result.release + " · " +
+          (result.changes.join(", ") || "packs are current"),
+      };
+    }
     const lock = readPacksLock(root);
     if (!lock) {
       return {
@@ -323,7 +357,7 @@ function main() {
     if (sub === "auto-update") {
       const curCfg = config(root);
       const hours = curCfg?.registry?.autoUpdateHours ?? 0;
-      if (!curCfg?.enabled || hours <= 0 || !readPacksLock(root)) return;
+      if (!curCfg?.enabled || hours <= 0 || !(readRevisionLock(root) ?? readPacksLock(root))) return;
       if (!isPackUpdateDue(readPackUpdateStatus(root), hours)) return;
       performPackUpdate(true, {
         timeoutMs: Math.min(curCfg.registry?.timeoutMs ?? 10000, 10000),
@@ -392,7 +426,15 @@ function main() {
           require("./engine.cjs") as typeof import("./engine");
         const manifestFiles = readManifestFiles(root);
         const consumerInfo = inspectReleases(manifestFiles);
-        initProject({
+        const revision = readRevisionLock(root);
+        const initialize = revision ? initRevisionProject : initDefaultProject;
+        const task = revision || (!readPacksLock(root) && (!curCfg?.registry || curCfg.registry.url === DEFAULT_REGISTRY.url))
+          ? initialize({
+              root, consumers: consumerInfo, channelUrl: revision?.channelUrl,
+              publicKey: curCfg?.registry?.publicKey, timeoutMs: curCfg?.registry?.timeoutMs,
+              offline: actionArgs.includes("--offline"), autoSync: true,
+            })
+          : initProject({
           root,
           consumers: consumerInfo,
           baseUrl: reg.url,
@@ -402,8 +444,9 @@ function main() {
           timeoutMs: curCfg?.registry?.timeoutMs,
           offline: actionArgs.includes("--offline"),
           autoSync: true,
-        })
-          .then((res) => {
+        });
+        task.then((res) => {
+            if ("fallback" in res && res.fallback) process.stdout.write(res.fallback + "\n");
             const count = res.packs.length;
             const report = reportAfterInit(root, 240_000);
             process.stdout.write(
@@ -453,6 +496,34 @@ function main() {
       cliRelease !== undefined ||
       cliSha !== undefined ||
       cliPublicKey !== undefined;
+    const channel = flag("--channel");
+    const revision = readRevisionLock(root);
+    const migrate = process.argv.includes("--migrate");
+    const legacy = !revision && readPacksLock(root);
+    if (migrate && hasCustomCli && !channel) stop("Cannot migrate using legacy registry flags");
+    if (channel && (!cliPublicKey || cliUrl || cliRelease || cliSha))
+      stop("Use --channel with --public-key only");
+    if (legacy && channel && !migrate) stop("Use init --migrate to retain the legacy lock and create a revision lock");
+    if (revision && hasCustomCli && !channel) stop("Project already uses a revision lock");
+    if (channel || migrate || revision || (!legacy && !hasCustomCli && (!cfg?.registry || cfg.registry.url === DEFAULT_REGISTRY.url))) {
+      const { inspectReleases } = require("./engine.cjs") as typeof import("./engine");
+      const initialize = channel || migrate || revision ? initRevisionProject : initDefaultProject;
+      initialize({
+        root, consumers: inspectReleases(readManifestFiles(root)),
+        channelUrl: channel ?? revision?.channelUrl,
+        publicKey: cliPublicKey ?? (revision ? cfg?.registry?.publicKey : undefined),
+        timeoutMs: cfg?.registry?.timeoutMs, offline: process.argv.includes("--offline"),
+        autoSync: process.argv.includes("--auto-sync") || cfg?.registry?.autoSync,
+      }).then(res => {
+        output({
+          ...res,
+          ...(legacy && {warning: "Legacy clients use the old lock. Upgrade all clients."}),
+          ...(!process.argv.includes("--no-report") && !res.missing.length && {report: reportAfterInit(root,480_000)}),
+        });
+        if (res.missing.length) process.exitCode = 3;
+      }).catch(fail);
+      return;
+    }
     let reg: {
       url: string;
       release: string;
@@ -527,10 +598,14 @@ function main() {
     confirmShell: false,
     showUnknown: false,
   };
-  let existingLock = readPacksLock(root);
+  let revisionLock = readRevisionLock(root);
+  let existingLock = revisionLock ? undefined : readPacksLock(root);
+  const syncRevision = (lock: NonNullable<typeof revisionLock>, offline = false) =>
+    syncRevisionLock({lock, offline, publicKey: activeRunCfg.registry?.publicKey,
+      timeoutMs: activeRunCfg.registry?.timeoutMs});
   if (mode === "sync") {
     const offline = process.argv.includes("--offline");
-    const task = existingLock
+    const task = revisionLock ? syncRevision(revisionLock, offline) : existingLock
       ? syncFromLock({
           lock: existingLock,
           timeoutMs: activeRunCfg.registry?.timeoutMs,
@@ -569,7 +644,7 @@ function main() {
     mode === "hook" &&
     event?.hook_event_name === "SessionStart" &&
     (activeRunCfg.registry?.autoSync ||
-      (existingLock &&
+      ((revisionLock || existingLock) &&
         (activeRunCfg.registry?.autoUpdateHours ?? 0) > 0 &&
         isPackUpdateDue(
           readPackUpdateStatus(root),
@@ -580,7 +655,7 @@ function main() {
       const notes: string[] = [];
       const hours = activeRunCfg.registry?.autoUpdateHours ?? 0;
       if (
-        existingLock &&
+        (revisionLock || existingLock) &&
         hours > 0 &&
         isPackUpdateDue(readPackUpdateStatus(root), hours)
       ) {
@@ -589,7 +664,8 @@ function main() {
             timeoutMs: Math.min(activeRunCfg.registry?.timeoutMs ?? 8000, 8000),
           });
           if (upd.updated) {
-            existingLock = readPacksLock(root);
+            if (revisionLock) revisionLock = readRevisionLock(root);
+            else existingLock = readPacksLock(root);
             notes.push(upd.message.replace(/^code-assist · /, ""));
           }
         } catch (e) {
@@ -601,7 +677,7 @@ function main() {
         }
       }
       if (activeRunCfg.registry?.autoSync) {
-        const res = existingLock
+        const res = revisionLock ? await syncRevision(revisionLock) : existingLock
           ? await syncFromLock({
               lock: existingLock,
               timeoutMs: activeRunCfg.registry.timeoutMs,
@@ -636,7 +712,10 @@ function main() {
   function execute(syncNote?: string) {
   const activeCfg = activeRunCfg;
   const bundledPacksDir = path.join(__dirname, "../packs");
-  const cached = existingLock
+  const revisions = revisionLock
+    ? loadRevisionPacks(revisionLock, undefined, activeCfg.registry?.publicKey)
+    : undefined;
+  const cached = revisions ? undefined : existingLock
     ? loadLockedPacks(existingLock)
     : activeCfg.registry
       ? loadCachedPacks(
@@ -651,16 +730,37 @@ function main() {
             DEFAULT_REGISTRY.publicKey,
           )
         : undefined;
-  const packs = cached ? cached.packs : loadPacks(bundledPacksDir);
+  const packs = revisions?.packs ?? cached?.packs ?? loadPacks(bundledPacksDir);
+  const revisionFor = revisions && ((consumer: string, dependency: string) => {
+    const key = revisions.lock.consumers[consumer]?.dependencies?.[dependency]?.pack;
+    const pack = key && revisions.byRevision.get(key);
+    return key && pack ? {key, pack} : undefined;
+  });
+  const packByKey = revisions?.byRevision ?? new Map(packs.map(p => [p.name, p]));
+  const revisionKeys = new Map([...packByKey].map(([key,pack])=>[pack,key]));
+  const packsForConsumer = revisions && ((consumer: string) =>
+    Object.values(revisions.lock.consumers[consumer]?.dependencies ?? {})
+      .flatMap(row => row.pack ? [revisions.byRevision.get(row.pack)!] : []));
+  const mapInputs = {
+    packs, packsForConsumer,
+    revisionKey: (pack: (typeof packs)[number]) => revisionKeys.get(pack)!,
+  };
+  const bindingKey = ({consumer,pack}: {consumer:string; pack:string}) => {
+    if (!revisions) return pack;
+    const match = Object.values(revisions.lock.consumers[consumer]?.dependencies ?? {})
+      .find(d => d.pack && revisions.byRevision.get(d.pack)?.name === pack);
+    if (!match?.pack) throw Error("Missing locked revision for " + pack);
+    return match.pack;
+  };
   const guidesDir = cached ? cached.guidesDir : __dirname;
   const integrity: Record<string, { pack: string; doc: string; path?: string }> =
-    cached
+    revisions || cached
       ? Object.fromEntries(
-          packs.map((p) => [
-            p.name,
+          [...packByKey].map(([key,p]) => [
+            key,
             {
               pack: hash(JSON.stringify(p)),
-              doc: cached.guideHashes[p.name] ?? "",
+              doc: (revisions ?? cached!).guideHashes[key] ?? "",
               path: packLocation(p),
             },
           ]),
@@ -669,7 +769,7 @@ function main() {
           fs.readFileSync(path.join(__dirname, "integrity.json"), "utf8"),
         );
   if (
-    !cached &&
+    !revisions && !cached &&
     (packs.length !== Object.keys(integrity).length ||
       packs.some(
         (p) =>
@@ -706,7 +806,7 @@ function main() {
   const updateProjectMapIncremental: Engine["updateProjectMapIncremental"] = (...args) =>
     engine().updateProjectMapIncremental(...args);
   const packRelease =
-    existingLock?.release ?? activeCfg.registry?.release ?? DEFAULT_REGISTRY.release;
+    revisionLock?.release ?? existingLock?.release ?? activeCfg.registry?.release ?? DEFAULT_REGISTRY.release;
   const policy = readPolicy(root);
   const safeReadMap = () => {
     try {
@@ -767,15 +867,16 @@ function main() {
     prior?: PolicyPrior,
   ): PolicySnap {
     files = readable(files);
-    const map = hasStandardsPolicy
+    const map = hasStandardsPolicy || (hasRawSqlPolicy && revisions && includeSuggestions)
       ? updateProjectMapIncremental(files, mapSeed, {
           packRelease,
           budget: activeCfg.budget,
-          packs,
+          ...mapInputs,
           mapConfig: policy?.map,
         }).map
       : undefined;
     const scanned = scanPolicy(files, packs, policy, {
+      packsForConsumer,
       budget: activeCfg.budget,
       rootDir: root,
       mapRecords: includeSuggestions
@@ -848,7 +949,7 @@ function main() {
     const { map, changed, updatedConsumers } = updateProjectMapIncremental(
       files,
       prior.map,
-      { packRelease, budget: activeCfg.budget, packs, mapConfig: policy?.map },
+      { packRelease, budget: activeCfg.budget, ...mapInputs, mapConfig: policy?.map },
     );
     const shardOpts = resolveShardOptions(prior.mode);
     const rendered = renderProjectMapFiles(map.meta, map.records, shardOpts);
@@ -930,6 +1031,14 @@ function main() {
         : [],
     ].flat();
   };
+  const revisionNotes = () => [
+    ...(revisionLock?.incompatible.length
+      ? ["No compatible pack for this engine: " + revisionLock.incompatible.join(", ")] : []),
+    ...(revisionLock?.unresolved.length
+      ? ["Unresolved release evidence at sync: " + revisionLock.unresolved.join(", ")] : []),
+    ...(revisionLock && fs.existsSync(path.join(root, ".code-assist/packs-lock.json"))
+      ? ["Legacy clients use a separate lock. Upgrade all clients."] : []),
+  ];
   const withoutPack = (report: Report, files: Record<string, string>) => {
     const bound = new Set(report.bindings.map((x) => x.pack));
     const known = new Set([
@@ -946,7 +1055,7 @@ function main() {
     ]);
     return [
       ...new Set(report.unsupported.map((row) => row.slice(row.indexOf(" ") + 1))),
-    ].filter((name) => !known.has(name) && !name.startsWith("@types/"));
+    ].filter((name) => !revisionLock?.incompatible.includes(name) && !revisionLock?.unresolved.some(x => x.endsWith(':' + name)) && !known.has(name) && !name.startsWith("@types/"));
   };
   const unchecked = (report: Report, files: Record<string, string>) => {
     const names = withoutPack(report, files);
@@ -955,7 +1064,7 @@ function main() {
         report.bindings
           .filter((b) => b.otherMajor)
           .map((b) => {
-            const pack = packs.find((p) => p.name === b.pack)!;
+            const pack = packByKey.get(bindingKey(b))!;
             return (
               pack.dependency + " " + b.version + " (reviewed: " + pack.version + ")"
             );
@@ -969,6 +1078,7 @@ function main() {
             (other.length > 20 ? ", ..." : ""),
         ]
       : [];
+    majors.push(...revisionNotes());
     return names.length
       ? [
           ...majors,
@@ -1009,7 +1119,7 @@ function main() {
         : analyze(
             files,
             packs,
-            { ...activeCfg, dtsRoot: root, partial: true },
+            { ...activeCfg, revisionFor, dtsRoot: root, partial: true },
             changed && { report: latest!.report, changed },
           );
     latest = { files: next, report };
@@ -1024,6 +1134,8 @@ function main() {
     return checkedFiles(files, report);
   };
   const checkSettings = () => {
+    if (digest(revisionLock ?? null) !== digest(readRevisionLock(root) ?? null))
+      stop("Pack lock changed during analysis");
     if (digest(cfg ?? null) !== digest(config(root) ?? null))
       stop("Project settings changed during analysis");
   };
@@ -1058,6 +1170,7 @@ function main() {
     const { page, list, summary } = buildProjectReport({
       report,
       packs,
+      byRevision: revisions?.byRevision,
       project: typeof name === "string" && name ? name : path.basename(root),
       version,
       packRelease,
@@ -1069,6 +1182,7 @@ function main() {
       unread: listFiles(root, unread),
       unsupported: withoutPack(report, files),
       notes: [
+        ...revisionNotes(),
         rawSqlBlindSpot(files, packs, policy) ?? [],
         standardsBlindSpot(packs, policy),
       ].flat(),
@@ -1117,7 +1231,7 @@ function main() {
           buildProjectMap(readable(b), {
             packRelease,
             budget: activeCfg.budget,
-            packs,
+            ...mapInputs,
             mapConfig: policy?.map,
           });
         const existingMode =
@@ -1166,7 +1280,7 @@ function main() {
       const projectMap = buildProjectMap(checked, {
         packRelease,
         budget: activeCfg.budget,
-        packs,
+        ...mapInputs,
         mapConfig: policy?.map,
       });
       const prior = safeReadMap();
@@ -1195,6 +1309,7 @@ function main() {
         : { findings: [], gaps: [] };
       const policyFindings = [
         ...checkRawSql(checked, packs, policy, {
+          packsForConsumer,
           budget: activeCfg.budget,
           mapRecords: projectMap.records,
         }),
@@ -1280,11 +1395,11 @@ function main() {
     const policyChecked = mode === "check" || mode === "report";
     const checkMapRecords =
       policyChecked
-        ? hasStandards
+        ? hasStandards || (hasRawSqlPolicy && revisions)
           ? updateProjectMapIncremental(checked, safeReadMap()?.map, {
               packRelease,
               budget: activeCfg.budget,
-              packs,
+              ...mapInputs,
               mapConfig: policy?.map,
             }).map.records
           : safeReadMap()?.map.records
@@ -1304,6 +1419,7 @@ function main() {
       policyChecked
         ? [
             ...checkRawSql(checked, packs, policy, {
+              packsForConsumer,
               budget: activeCfg.budget,
               mapRecords: checkMapRecords,
             }),
@@ -1367,18 +1483,20 @@ function main() {
         permissionDecisionReason: reason,
       },
     });
-  const doc = (id: string) => path.join(guidesDir, id + ".md");
+  const doc = (id: string) => path.join(
+    revisions?.guideDirs.get(id) ?? guidesDir, packByKey.get(id)!.name + ".md");
+  const receipt = (id: string) => "read-" + (revisions ? hash(id) : id);
   if (hook === "PostToolUse" && tool === "Read") {
     const f = event.tool_response?.file;
-    for (const p of packs) {
+    for (const [key,p] of packByKey) {
       if (
-        event.tool_input?.file_path !== doc(p.name) ||
+        event.tool_input?.file_path !== doc(key) ||
         typeof f?.content !== "string"
       )
         continue;
-      const expected = integrity[p.name].doc;
+      const expected = integrity[key].doc;
       if (hash(f.content) === expected || hash(f.content + "\n") === expected) {
-        store.set("read-" + p.name, expected);
+        store.set(receipt(key), expected);
         appendPanelEvent(process.env.CLAUDE_PLUGIN_DATA, root, {
           type: "guide-read",
           pack: p.name,
@@ -1646,6 +1764,7 @@ function mightMutateStateDir(cmd: string): boolean {
   const revision = digest([
     6,
     integrity,
+    revisionLock ?? null,
     cfg,
     policy ?? null,
     hash(fs.readFileSync(path.join(__dirname, "engine.cjs"), "utf8")),
@@ -1790,7 +1909,7 @@ function mightMutateStateDir(cmd: string): boolean {
         : "Reviewed map differs. Ask the owner to review it.";
     const notes = [
       ...new Set(
-        r.bindings.filter((b) => !b.otherMajor).map((b) => doc(b.pack)),
+        r.bindings.filter((b) => !b.otherMajor).map((b) => doc(bindingKey(b))),
       ),
     ];
     return context(
@@ -1808,7 +1927,7 @@ function mightMutateStateDir(cmd: string): boolean {
           : []),
         ...gapSummary(r.unknown.filter((x) => x.stopped)).slice(0, 5),
         ...gapSummary(r.unknown.filter((x) => !x.stopped)).slice(0, 2),
-        ...(hook === "SessionStart" ? limits(files) : []),
+        ...(hook === "SessionStart" ? [...limits(files), ...revisionNotes()] : []),
       ].join(" "),
     );
   }
@@ -1839,7 +1958,7 @@ function mightMutateStateDir(cmd: string): boolean {
       return context("Bundled or binary file, not checked.");
     const b = run(proposed);
     // An edit must not switch the check of its package off.
-    const { stopped, packs: lost } = switchedOff(a, b, proposed, packs);
+    const { stopped, packs: lost } = switchedOff(a, b, proposed, packs, undefined, revisions?.byRevision);
     // A manifest can change before the package manager writes the lock file.
     if (lost.length && path.posix.basename(file) !== "package.json")
       append(stopped, [
@@ -1850,7 +1969,6 @@ function mightMutateStateDir(cmd: string): boolean {
       latest = beforeAnalysis;
       return deny("This edit stops the check. " + stopped.join(". "));
     }
-    const packByName = new Map(packs.map((p) => [p.name, p]));
     const extractSpecifiers = (text: string | undefined): string[] => {
       if (!text) return [];
       const specs: string[] = [];
@@ -1888,7 +2006,7 @@ function mightMutateStateDir(cmd: string): boolean {
     }
     const isRelevantPack = (packName: string, consumer: string): boolean => {
       if (!inConsumer(consumer)) return false;
-      const p = packByName.get(packName);
+      const p = packByKey.get(bindingKey({consumer, pack: packName}));
       if (!p) return false;
       if (touchedByPack.has(packName)) return true;
       if (fileBasename === "package.json") return true;
@@ -1920,14 +2038,14 @@ function mightMutateStateDir(cmd: string): boolean {
           (binding) =>
             !binding.otherMajor &&
             (binding.rules.some((id) => !binding.unverifiedRules.includes(id)) ||
-              Boolean(packByName.get(binding.pack)?.bestPractices?.length)) &&
+              Boolean(packByKey.get(bindingKey(binding))?.bestPractices?.length)) &&
             isRelevantPack(binding.pack, binding.consumer),
         )
-        .map((x) => x.pack),
+        .map(bindingKey),
     );
     if (activeCfg.documentation) {
       const missing = [...needed].filter(
-        (id) => store.get("read-" + id) !== integrity[id].doc,
+        (id) => store.get(receipt(id)) !== integrity[id].doc,
       );
       if (missing.length)
         return deny(
@@ -2028,7 +2146,7 @@ function mightMutateStateDir(cmd: string): boolean {
     return context(
       [
         ...gapSummary(open),
-        ...switchedOff(previous?.report ?? a, b, proposed, packs, home)
+        ...switchedOff(previous?.report ?? a, b, proposed, packs, home, revisions?.byRevision)
           .packs.slice(0, 5)
           .map((x) => "Not checked: " + x),
         brief(diff, {
@@ -2076,7 +2194,7 @@ function mightMutateStateDir(cmd: string): boolean {
         };
       }
       const now = current(currentFiles);
-      off = switchedOff(previous.report, now, currentFiles, packs);
+      off = switchedOff(previous.report, now, currentFiles, packs, undefined, revisions?.byRevision);
       const result = reconcile(previous.report, now, previous.pending);
       return {
         expected: snapshotBaseline,

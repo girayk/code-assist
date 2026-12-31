@@ -449,3 +449,25 @@ test("CLI staged --check-map, SessionStart autoUpdateMap, and PreToolUse rawSql 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+test("same-name revisions isolate entity and SQL selectors and invalidate unchanged source",()=>{
+ const early={...sampleOrmPack,entities:[],rawSql:[]};
+ const packs=[early,sampleOrmPack],files={};
+ for(const c of ["one","two"]){
+ files[c+"/package.json"]='{"dependencies":{"sample-orm":"1.0.0"}}';
+ files[c+"/app.ts"]="import { Entity,raw } from 'sample-orm'; @Entity() export class Sample { run(){ return raw('NOW()') } }";
+ }
+ const selected=new Map([["one",[early]],["two",[sampleOrmPack]]]);
+ const options={packs,packRelease:"same",packsForConsumer:c=>selected.get(c),includeRawSql:true};
+ const map=buildProjectMap(files,options);
+ const entities=m=>m.records.filter(r=>r.kind==="entity").map(r=>r.consumer);
+ assert.deepEqual(entities(map),["two"]);
+ const policy={version:1,rawSql:{enforce:"deny",methods:[],allowIn:[],calls:[]}};
+ for(const findings of [checkRawSql(files,packs,policy,options),require("../.build/engine").scanPolicy(files,packs,policy,options).rawSql])
+ assert.deepEqual(findings.map(f=>f.consumer),["two"]);
+ assert.equal(updateProjectMapIncremental(files,map,options).changed,false);
+ selected.set("one",[sampleOrmPack]);
+ const updated=updateProjectMapIncremental(files,map,options);
+ assert.deepEqual(updated.updatedConsumers,["one"]);
+ assert.deepEqual(entities(updated.map),["one","two"]);
+ assert.deepEqual(updated.map,buildProjectMap(files,options));
+});

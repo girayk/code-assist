@@ -1,5 +1,15 @@
 # External pack registry and auto-download specification
 
+## Independent revisions (1.0.0-pre.3)
+
+Fresh default initialization checks the signed channel. Only a missing channel or explicit offline initialization permits a fresh default project to use the verified legacy path. Verification failures, custom channels, migration and existing revision locks never trigger that fallback.
+
+Existing legacy projects opt in with `init --migrate`. Commit `.code-assist/packs-lock.v2.json` alongside the preserved legacy lock. Older clients continue reading their original lock. The revision reader verifies signed metadata and content hashes, selects compatible revisions per consumer and dependency, and retains valid pins when newer revisions are incompatible. Use `sync --offline` with a populated cache to replay the lock without discovery.
+
+Revision selection also governs project maps, SQL checks and pack summaries. Compatibility metadata controls selection only. Enforcement still requires runtime evidence. See [release sequencing](../RELEASING.md#independent-pack-revisions).
+
+## Legacy registry
+
 2026-12-18 · Status: **Implemented**. Packs live in the public repository [girayk/code-assist-packs](https://github.com/girayk/code-assist-packs); `/packs/` is kept gitignored in `code-assist` for local development. [Releasing](../RELEASING.md) describes the release steps. See [design decisions](../DESIGN.md) and [engine data flow](engine-data-flow.md).
 
 ## Goals

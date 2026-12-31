@@ -95,6 +95,7 @@ function switchedOff(
   files: Record<string, string>,
   packs: readonly Pack[],
   only?: string,
+  byRevision?: ReadonlyMap<string,Pack>,
 ) {
   const id = (x: { consumer: string; pack?: string }) =>
     JSON.stringify([x.consumer, x.pack]);
@@ -129,7 +130,7 @@ function switchedOff(
           !after.bindings.some((y) => y.consumer === consumer && y.pack === x.pack),
       )
       .flatMap((x) => {
-        const pack = packs.find((p) => p.name === x.pack);
+        const pack = x.revisionKey ? byRevision?.get(x.revisionKey) : packs.find((p) => p.name === x.pack);
         const name = pack?.dependency;
         const used =
           pack?.files?.trees?.some((t) => routeRoot(x.consumer, consumer, t)) ||

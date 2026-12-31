@@ -57,6 +57,8 @@ export type Gap = {
   stopped?: true | "rules";
 };
 export type Binding = {
+  packVersion?: string;
+  revisionKey?: string;
   consumer: string;
   pack: string;
   version: string;

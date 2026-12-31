@@ -37,6 +37,7 @@ export const REPORT_LIST = "checks.csv";
 export type ReportInput = {
   report: Report;
   packs: readonly Pack[];
+  byRevision?: ReadonlyMap<string, Pack>;
   project: string;
   version?: string;
   packRelease: string;
@@ -94,6 +95,12 @@ export function buildProjectReport(input: ReportInput) {
       rules(pack).map((rule) => [rule.id, { pack, rule }]),
     ),
   );
+  const scopes = new Map(report.bindings.map(b => [b.consumer + "#" + b.pack, b.revisionKey]));
+  const scopedRule = (scope: string, id: string) => {
+    const key = scopes.get(scope);
+    const pack = key && input.byRevision?.get(key);
+    return pack ? rules(pack).find(r => r.id === id) : byRule.get(id)?.rule;
+  };
   const library = (rule: string) => byRule.get(rule)?.pack.dependency ?? "";
   const checks = [...report.evaluations].sort(
     (a, b) =>
@@ -266,7 +273,7 @@ export function buildProjectReport(input: ReportInput) {
       );
     let index = 0;
     const facts = (x: Finding, severity: string, locations: Finding[]) => {
-      const rule = byRule.get(x.rule)?.rule;
+      const rule = scopedRule(x.consumer + "#" + x.pack, x.rule);
       const fix = rule?.fix ?? "";
       const problem =
         fix && x.message.endsWith(fix)
@@ -309,12 +316,12 @@ export function buildProjectReport(input: ReportInput) {
     }
     const byWarning = [
       ...groups(warnings, (x) =>
-        JSON.stringify([x.rule, !!x.unverified, x.message]),
+        JSON.stringify([x.rule, x.source, !!x.unverified, x.message]),
       ).values(),
     ].sort((a, b) => b.length - a.length || compare(a[0].rule, b[0].rule));
     for (const same of byWarning) {
       const [x] = same;
-      const reviewed = !byRule.get(x.rule)?.rule.advisory;
+      const reviewed = !scopedRule(x.consumer + "#" + x.pack, x.rule)?.advisory;
       const why = x.assumed
         ? ", because the configuration cannot be read"
         : x.unverified && reviewed
@@ -439,14 +446,15 @@ export function buildProjectReport(input: ReportInput) {
         );
   }
 
-  const rows = groups(checks, (x) => x.rule);
-  const bound = [...groups(report.bindings, (x) => x.pack)].map(
+  const rows = groups(checks, (x) => JSON.stringify([x.rule, scopes.get(x.scope)]));
+  const bound = [...groups(report.bindings, (x) => x.revisionKey ?? x.pack)].map(
     ([name, bindings]) => {
-      const pack = packs.find((p) => p.name === name)!;
+      const pack = input.byRevision?.get(name) ?? packs.find((p) => p.name === name)!;
       const ids = new Set(bindings.flatMap((b) => b.rules));
-      const own = [...ids].flatMap((id) => rows.get(id) ?? []);
+      const own = [...ids].flatMap((id) => rows.get(JSON.stringify([id, bindings[0].revisionKey])) ?? []);
       return {
         pack,
+        name: bindings[0].revisionKey ?? pack.dependency,
         ids,
         other: bindings.filter((b) => b.otherMajor),
         covered: bindings.some((b) => !b.otherMajor),
@@ -472,7 +480,7 @@ export function buildProjectReport(input: ReportInput) {
         [
           ...bound.map(
             (b) =>
-              `| ${code(b.pack.dependency)} | ${text(b.versions.join(", "))} | ${b.ids.size} | ${cells(b.totals)} |`,
+              `| ${code(b.name)} | ${text(b.versions.join(", "))} | ${b.ids.size} | ${cells(b.totals)} |`,
           ),
           `| **Total** | | **${number(bound.reduce((n, b) => n + b.ids.size, 0))}** | ${ORDER.map((x) => "**" + number(totals[x]) + "**").join(" | ")} |`,
         ],
@@ -484,9 +492,10 @@ export function buildProjectReport(input: ReportInput) {
         `Results by rule (${count(rows.size, "rule")})`,
         table(
           "| Rule | Requirement " + HEADER,
-          "|---|---|---:|---:|---:|---:|",
-          [...rows].map(([id, own]) => {
-            const rule = byRule.get(id)?.rule;
+          "|---|---|" + "---:|".repeat(ORDER.length),
+          [...rows.values()].map((own) => {
+            const id = own[0].rule;
+            const rule = scopedRule(own[0].scope,id);
             return `| ${rule ? "[" + code(id) + "](" + rule.source + ")" : code(id)} | ${text(rule?.requirement ?? rule?.fix ?? "")} | ${cells(tally(own))} |`;
           }),
         ),

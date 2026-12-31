@@ -7,6 +7,9 @@ const path = require("node:path");
 // Compiled modules that load the engine bundle at run time find it here in tests.
 fs.writeFileSync(".build/engine.cjs", 'module.exports = require("./engine.js");\n');
 
+if (require("./bootstrap.cjs")("packs") !== require("./bootstrap.json").sha256)
+  throw Error("Offline seed changed. Check out the packs commit in scripts/bootstrap.json.");
+
 const targetDir = "plugins/claude";
 const distDir = path.join(targetDir, "dist");
 const stagedPacks = path.join(targetDir, "packs");

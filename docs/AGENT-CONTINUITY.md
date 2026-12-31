@@ -1,5 +1,9 @@
 # Agent Continuity & Engineering Playbook
 
+## Independent pack lifecycle (pre.3 candidate)
+
+See the [registry specification](specs/external-pack-registry.md). The reader selects compatible revisions per consumer. Keep the frozen bootstrap checkout separate from the current catalog under test. Release and pin the reader before channel bootstrap. Project rule overrides and publisher defaults are deferred. Existing enforcement and ordinary shell permission behavior remain unchanged.
+
 This is a **living document** for AI coding agents and human contributors working on `code-assist`. Read it alongside [AGENTS.md](../AGENTS.md), [DESIGN.md](DESIGN.md), [engine.md](../engine.md), and [ROADMAP.md](../ROADMAP.md) at the start of every new session or major task.
 
 > **Mandatory maintenance rule:** Every meaningful change (new engine feature, pack schema addition, CLI command, architectural decision, bug fix for a non-obvious pitfall, or milestone completion) **must** update:

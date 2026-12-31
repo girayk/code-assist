@@ -31,7 +31,7 @@ claude plugin update code-assist@code-assist
 
 The plugin is **off by default** in every repo until you turn it on. Everything works by clicking right in the `code-assist` bar above the prompt:
 
-1. **Click Initialize** — detects your lockfile (`npm`, `pnpm`, `yarn`, or `bun`), fetches the latest Ed25519-signed packs from [code-assist-packs](https://github.com/girayk/code-assist-packs) just for the dependencies your project actually uses, and writes `.code-assist/config.json` + `.code-assist/packs-lock.json`. Then it checks the whole project once and writes a readable report to `.code-assist/report/report.md`: what failed, what passed, and which checks stayed open, each with its reason, file and line. The list of every single check is next to it in `checks.csv`.
+1. **Click Initialize** — detects your lockfile (`npm`, `pnpm`, `yarn`, or `bun`), fetches the latest Ed25519-signed packs from [code-assist-packs](https://github.com/girayk/code-assist-packs) just for the dependencies your project actually uses, and writes `.code-assist/config.json` + the project pack lock (`.code-assist/packs-lock.v2.json` or legacy `.code-assist/packs-lock.json`). Then it checks the whole project once and writes a readable report to `.code-assist/report/report.md`: what failed, what passed, and which checks stayed open, each with its reason, file and line. The list of every single check is next to it in `checks.csv`.
 2. **Stay compact while coding** — collapses to a single quiet line showing your active packs, policy status, findings count, and a quick **↻** re-analyze icon.
 3. **Click Details** — opens a 3-column summary (**Packs**, **Policy**, **Activity**) with direct buttons for **Rules**, **↻ Analyze**, and **⚙ Settings**.
 4. **Click ↻ Analyze → Fix / Fix all** — scans the project and lists framework and workspace findings. Clicking **Fix** or **Fix all** prefills a clear fix prompt in your Claude Code input box without auto-submitting, so you always stay in control.
@@ -39,7 +39,7 @@ The plugin is **off by default** in every repo until you turn it on. Everything 
 6. **Click ↑ Update (when shown)** — appears automatically whenever a pack your project uses gets a newer signed release. You can also turn on scheduled update checks (`3h` / `12h` / `24h`) under **⚙ Settings → Auto-update packs**.
 7. **Click Rules or ⚙ Settings** — toggle framework/policy checks (`Off` / `ask` / `deny`), raw SQL `allowIn` globs, approved vocabulary, verbs, and exemptions by click. Every panel edit uses a single-use human click grant (`grant.json`), so Claude can never silently change your settings or weaken your rules.
 
-*(Commit `.code-assist/config.json`, `.code-assist/packs-lock.json`, and `.code-assist/policy.json`. Committing `.code-assist/map.jsonl` is recommended. Keep `.code-assist/state/` and `.code-assist/report/` local.)*
+*(Commit `.code-assist/config.json`, the project pack lock (`.code-assist/packs-lock.v2.json` or legacy `.code-assist/packs-lock.json`), and `.code-assist/policy.json`. Committing `.code-assist/map.jsonl` is recommended. Keep `.code-assist/state/` and `.code-assist/report/` local.)*
 
 ---
 
@@ -82,7 +82,7 @@ If you prefer typing commands or wiring `code-assist` into scripts/CI:
 
 ```sh
 node /path/to/plugins/claude/dist/cli.cjs init                  # initialize project & download packs
-node /path/to/plugins/claude/dist/cli.cjs sync                  # fetch packs pinned in packs-lock.json
+node /path/to/plugins/claude/dist/cli.cjs sync                  # fetch packs pinned in the project lock
 node /path/to/plugins/claude/dist/cli.cjs sync --offline        # verify cache without network
 node /path/to/plugins/claude/dist/cli.cjs analyze --update-map  # full check + refresh map.jsonl
 node /path/to/plugins/claude/dist/cli.cjs report                # write only the report
@@ -115,7 +115,7 @@ claude --plugin-dir /absolute/path/to/plugins/claude \
 
 With several lockfiles in one folder, `packageManager` in `package.json` decides. Without it, no release is known. A patched package (`patch:` or `patchedDependencies`) counts as unknown, because its code differs from the reviewed release.
 
-Separate projects (for example a Next.js repo and a NestJS repo) stay strictly isolated via `.code-assist/packs-lock.json` even when sharing one user cache (`~/.cache/code-assist/packs`).
+Separate projects (for example a Next.js repo and a NestJS repo) stay strictly isolated via the project pack lock (`.code-assist/packs-lock.v2.json` or legacy `.code-assist/packs-lock.json`) even when sharing one user cache (`~/.cache/code-assist/packs`).
 
 </details>
 

@@ -72,9 +72,13 @@ git -C "$STAGE" push origin HEAD:plugin-claude
 git worktree remove "$STAGE"
 ```
 
-The archive also contains the packs that [`scripts/bundled-packs.json`](../scripts/bundled-packs.json) lists, taken from the local `packs/` checkout. They are used only by a project without `.code-assist/packs-lock.json` and without a `registry` setting. `init` downloads the latest signed packs instead.
+The archive also contains the packs that [`scripts/bundled-packs.json`](../scripts/bundled-packs.json) lists, taken from the local `packs/` checkout. They are used only by a project without either project pack lock and without a `registry` setting. `init` downloads the latest signed packs instead.
 
-## Packs
+## Independent pack revisions
+
+Release the pre.3 reader first. Pin its released commit in the packs repository and verify the reader against the catalog before separately authorizing bootstrap. Catalog snapshots must be prereleases and leave legacy Latest unchanged. Subsequent compatible revisions ship through the signed channel in the packs repository alone. Keep the engine archive seed pinned by scripts/bootstrap.json.
+
+## Packs (legacy date releases only)
 
 1. Check that the released engine accepts every pack. See [Order](#order).
 2. Run `node scripts/index.mjs --check` in the packs repository and load the catalog with the engine that users have.

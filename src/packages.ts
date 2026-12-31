@@ -74,7 +74,7 @@ export const routeRoot = (outer: string, inner: string, tree: Tree) =>
 export function withoutInner(
   files: Files,
   manifests: ReturnType<typeof consumers>,
-  trees: readonly (Tree & { dependency: string })[],
+  trees: readonly (Tree & { dependency: string; selected?: (consumer: string) => boolean })[],
 ) {
   const groups = (pkg: LockEntry) =>
     [
@@ -101,6 +101,7 @@ export function withoutInner(
       if (!outer) continue;
       const inside = trees.some(
         (t) =>
+          (!t.selected || t.selected(dir)) &&
           groups(outer).some((x) => Object.hasOwn(x, t.dependency)) &&
           routeRoot(dir, root, t),
       );

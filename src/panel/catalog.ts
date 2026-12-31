@@ -1,5 +1,5 @@
 import path from "node:path";
-import { cacheRoot, DEFAULT_REGISTRY, readPacksLock } from "../registry";
+import { cacheRoot, DEFAULT_REGISTRY, readPacksLock, readRevisionLock, loadRevisionPacks } from "../registry";
 import { readRegularJson } from "./files";
 
 export type PanelPackItem = {
@@ -105,12 +105,13 @@ function githubRepoFromRawUrl(rawUrl: string): string {
 
 function collectPackCatalog(
   resolvedRoot: string,
-  lock: ReturnType<typeof readPacksLock>,
+  lock: ReturnType<typeof readPacksLock> | ReturnType<typeof readRevisionLock>,
   updatedSet: Set<string>,
   newSet: Set<string>,
+  publicKey?: string,
 ): { packs: PanelPackItem[]; projectDeps: PanelDepItem[] } {
   const release = lock?.release ?? DEFAULT_REGISTRY.release;
-  const repoUrl = githubRepoFromRawUrl(lock?.url ?? DEFAULT_REGISTRY.url);
+  const repoUrl = githubRepoFromRawUrl(lock?.lockVersion === 2 ? lock.channelUrl : lock?.url ?? DEFAULT_REGISTRY.url);
   const releaseDir = path.join(cacheRoot(), release);
   const packsDir = path.join(releaseDir, "packs");
   const byName = new Map<string, PanelPackItem>();
@@ -127,7 +128,25 @@ function collectPackCatalog(
     }
   };
 
-  if (lock) {
+  if (lock?.lockVersion === 2) {
+    let verified: ReturnType<typeof loadRevisionPacks> | undefined;
+    try {
+      verified = loadRevisionPacks(lock, undefined, publicKey);
+    } catch {
+      // A missing cache can still be repaired from the panel.
+    }
+    for (const [key, entry] of Object.entries(lock.packs)) {
+      const pack = verified?.byRevision.get(key);
+      byName.set(key, {
+        name: key, dependency: entry.dependency, version: entry.version,
+        active: !!pack, ...countRawPackRules(pack),
+        hasUpdate: updatedSet.has(key) || updatedSet.has(entry.name),
+        packUrl: `${repoUrl}/tree/${entry.commit}/${entry.path}`,
+        docsUrl: `${repoUrl}/blob/${entry.commit}/${entry.path}/docs/README.md`,
+        upstreamUrl: deriveUpstreamRepoUrl(pack),
+      });
+    }
+  } else if (lock) {
     for (const [name, entry] of Object.entries(lock.packs)) {
       const meta = loadMeta(entry.path);
       byName.set(name, {
@@ -146,7 +165,7 @@ function collectPackCatalog(
     }
   }
 
-  try {
+  if (lock?.lockVersion !== 2) try {
     const idxRaw = readRegularJson(path.join(releaseDir, "index.json"));
     const idxPacks = (idxRaw as { packs?: unknown } | undefined)?.packs;
     if (Array.isArray(idxPacks)) {
@@ -214,7 +233,25 @@ function collectPackCatalog(
     } catch {}
   };
   addPkgJson(path.join(resolvedRoot, "package.json"));
-  if (lock) {
+  if (lock?.lockVersion === 2) {
+    let verified: ReturnType<typeof loadRevisionPacks> | undefined;
+    try {
+      verified = loadRevisionPacks(lock, undefined, publicKey);
+    } catch {
+      // A missing cache can still be repaired from the panel.
+    }
+    for (const [key, entry] of Object.entries(lock.packs)) {
+      const pack = verified?.byRevision.get(key);
+      byName.set(key, {
+        name: key, dependency: entry.dependency, version: entry.version,
+        active: !!pack, ...countRawPackRules(pack),
+        hasUpdate: updatedSet.has(key) || updatedSet.has(entry.name),
+        packUrl: `${repoUrl}/tree/${entry.commit}/${entry.path}`,
+        docsUrl: `${repoUrl}/blob/${entry.commit}/${entry.path}/docs/README.md`,
+        upstreamUrl: deriveUpstreamRepoUrl(pack),
+      });
+    }
+  } else if (lock) {
     for (const consumer of Object.keys(lock.consumers)) {
       if (!consumer) continue;
       addPkgJson(path.join(resolvedRoot, consumer, "package.json"));

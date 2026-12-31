@@ -21,6 +21,7 @@ export function scanPolicy(
     budget?: number;
     rootDir?: string;
     mapRecords?: readonly MapRecord[];
+    packsForConsumer?: (consumer:string)=>readonly Pack[];
     includeRawSql?: boolean;
     includeDts?: boolean;
     includeComposition?: boolean;
@@ -98,7 +99,7 @@ export function scanPolicy(
           lang,
           consumer,
           paths,
-          packs,
+          options.packsForConsumer ? options.packsForConsumer(consumer) : packs,
           policy,
           options.mapRecords,
         ),
@@ -125,7 +126,7 @@ export function checkRawSql(
   files: Files,
   packs: readonly Pack[],
   policy: Policy | undefined,
-  options: { budget?: number; mapRecords?: readonly MapRecord[] } = {},
+  options: { packsForConsumer?: (consumer:string)=>readonly Pack[]; budget?: number; mapRecords?: readonly MapRecord[] } = {},
 ): RawSqlFinding[] {
   if (!policy?.rawSql || policy.rawSql.enforce === "off") return [];
   const names = Object.keys(files).sort();
@@ -147,7 +148,7 @@ export function checkRawSql(
         lang,
         consumer,
         paths,
-        packs,
+        options.packsForConsumer ? options.packsForConsumer(consumer) : packs,
         policy,
         options.mapRecords,
       ),

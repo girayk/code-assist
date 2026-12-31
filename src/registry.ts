@@ -17,6 +17,7 @@ import {
   writePacksLock,
 } from "./registry/lock";
 import {
+  RegistryHttpError,
   cacheRoot,
   assertSafeBaseUrl,
   type CacheTarget,
@@ -52,13 +53,28 @@ export {
 } from "./registry/update";
 export type { PackUpdateStatus } from "./registry/update";
 
+import { initRevisionProject } from "./registry/revision-project";
+import { readRevisionLock } from "./registry/revision-lock";
+import { CATALOG_CHANNEL, CATALOG_KEY } from "./registry/catalog-channel";
+export { CATALOG_CHANNEL, readCatalogChannel } from "./registry/catalog-channel";
+export {
+  readRevisionLock,
+  writeRevisionLock,
+  REVISION_LOCK_FILE,
+  type RevisionLock,
+} from "./registry/revision-lock";
+export { loadRevisionPacks, syncRevisionLock } from "./registry/revision-cache";
+export {
+  initRevisionProject,
+  checkRevisionUpdates,
+} from "./registry/revision-project";
+
 export const DEFAULT_REGISTRY = {
   url: "https://raw.githubusercontent.com/girayk/code-assist-packs/v2026.12.28",
   release: "v2026.12.28",
   indexSha256:
     "fdc82cac8c43c8f633b1f307f750bb7a4b3404f9ba3195bd2289540d1ce6ecea",
-  publicKey:
-    "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAad0yYmukvJwkY+lubJuk8stbLf3mXWAfBhXO3vCbgJ8=\n-----END PUBLIC KEY-----\n",
+  publicKey: CATALOG_KEY,
 } as const;
 
 export type SyncOptions = {
@@ -330,6 +346,41 @@ export async function initProject(options: InitOptions) {
   };
 }
 
+// Only fresh, implicit default init may use the pinned legacy catalog
+// before the publisher bootstraps the channel.
+export async function initDefaultProject(
+  options: Parameters<typeof initRevisionProject>[0],
+) {
+  if (options.channelUrl || readRevisionLock(options.root))
+    return initRevisionProject(options);
+  if (!options.offline) {
+    try {
+      return await initRevisionProject(options);
+    } catch (error) {
+      if (
+        !(error instanceof RegistryHttpError) ||
+        error.url !== CATALOG_CHANNEL ||
+        error.status !== 404
+      )
+        throw error;
+    }
+  }
+  if (readRevisionLock(options.root) || readPacksLock(options.root))
+    throw Error("Pack lock changed during init. Retry initialization.");
+  const fallback = options.offline
+    ? "Offline initialization used the cached legacy catalog."
+    : "The revision channel is unavailable. Used the pinned legacy catalog.";
+  const result = await initProject({
+    ...options,
+    baseUrl: DEFAULT_REGISTRY.url,
+    release: DEFAULT_REGISTRY.release,
+    indexSha256: DEFAULT_REGISTRY.indexSha256,
+    publicKey: DEFAULT_REGISTRY.publicKey,
+    consumers: [...options.consumers],
+  });
+  return { ...result, fallback };
+}
+
 export function deriveReleaseUrl(
   currentUrl: string,
   currentRelease: string,
@@ -382,6 +433,14 @@ function builtInRelease(baseUrl: string, currentRelease: string): string {
     : currentRelease;
 }
 
+function datedTag(tag: string): boolean {
+  const match = /^v(\d{4})\.(\d{2})\.(\d{2})(?:\.\d+)?$/.exec(tag);
+  if (!match) return false;
+  const date = match.slice(1).join("-");
+  const time = Date.parse(date);
+  return Number.isFinite(time) && new Date(time).toISOString().startsWith(date);
+}
+
 export async function discoverLatestRelease(
   baseUrl: string,
   currentRelease: string,
@@ -402,7 +461,7 @@ export async function discoverLatestRelease(
         // GitHub's "latest" can be older than the release in use.
         if (
           m &&
-          SAFE_RELEASE.test(m[1]) &&
+          datedTag(m[1]) &&
           !isNewerRelease(currentRelease, m[1])
         )
           return m[1];
