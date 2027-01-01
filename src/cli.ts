@@ -25,7 +25,7 @@ import {
   writePackUpdateStatus,
 } from "./registry";
 import { append, hash, Report, Finding, sourceFile } from "./model";
-import { cancel, challenge, consume, managed, profile } from "./managed-rules";
+import { challenge, claim, managed, profile } from "./managed-rules";
 import { ownerUpdate, policyEpoch, readRulePolicy, ruleList, ruleDecision, ruleAudit } from "./rule-policy";
 import { compare, openPasses, reconcile } from "./reconcile";
 import {
@@ -121,6 +121,13 @@ function main() {
   const root = path.resolve(
     event ? process.env.CLAUDE_PROJECT_DIR || event.cwd : process.cwd(),
   );
+  let verifyTransition: ReturnType<typeof claim>;
+  if ((event?.hook_event_name === "PostToolUse" || event?.hook_event_name === "PostToolUseFailure") &&
+      ["Write", "Edit"].includes(event.tool_name)) {
+    const dir = managed(root);
+    if (dir) verifyTransition = claim(dir, event);
+    if (event.hook_event_name === "PostToolUseFailure") return;
+  }
   const fail = (e: unknown) => {
     const message = (e instanceof Error ? e.message : "Invalid input").slice(
       0,
@@ -1511,11 +1518,6 @@ function main() {
   }
   const hook = event.hook_event_name,
     tool = event.tool_name;
-  if (hook === "PostToolUseFailure") {
-    const dir = managed(root);
-    if (dir) cancel(dir, event);
-    return;
-  }
   const store = state(root, event.session_id);
   const context = (message: string) => {
     if (message)
@@ -2294,9 +2296,9 @@ function mightMutateStateDir(cmd: string): boolean {
         const fresh = remaining.filter(f => !outstanding.has(f));
         if (hook === "PostToolUse" && ["Write", "Edit"].includes(tool)) {
           if (fresh.length && event.tool_response && typeof event.tool_response === "object" &&
-              consume(dir, event, {root, revision, before, after, sequence, findings: fresh})) {
+              verifyTransition?.({root, revision, before, after, sequence, findings: fresh})) {
             for (const f of fresh) live.add(f);
-          } else cancel(dir, event);
+          }
         }
         if (live.size) {
           result.pending = result.pending.filter(f => !live.has(f));

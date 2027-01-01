@@ -30,6 +30,9 @@ route='export function GET(){return new Response(null)}'
 event SessionStart first >/dev/null
 printf '{"session_id":"session","cwd":"/project","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"echo hello"}}' | run hook > "$tmp/normal"
 test ! -s "$tmp/normal"
+ordinary(){ printf '{"session_id":"session","cwd":"/project","permission_mode":"default","hook_event_name":"%s","tool_name":"Bash","tool_use_id":"%s","tool_input":{"command":"echo hello"}}' "$1" "$2" | run hook; }
+printf %s '// ordinary' > "$tmp/project/ordinary.ts"
+ordinary PostToolUse initial
 event PreToolUse edit | grep '"permissionDecision": "ask"'
 event PreToolUse edit | grep '"permissionDecision": "deny"'
 printf 'export function GET(){return new Response(null)}' > "$tmp/project/app/items/route.ts"
@@ -40,20 +43,51 @@ event PostToolUse second second
 event Stop end
 event UserPromptSubmit next >/dev/null
 # Undo, then reintroduce without a matching ticket. The first approval is gone.
-printf %s '// removed' > "$tmp/project/app/items/route.ts"
-event PostToolUse undo items '// removed'
+rm "$tmp/project/app/items/route.ts"
+ordinary PostToolUse undo
 event PreToolUse cancel | grep '"permissionDecision": "ask"'
 event PostToolUseFailure cancel
 event PreToolUse cancel | grep '"permissionDecision": "deny"'
 printf %s "$route" > "$tmp/project/app/items/route.ts"
 event PostToolUse cancel
 if event Stop unresolved; then exit 1; fi
-printf %s '// removed' > "$tmp/project/app/items/route.ts"
-event PostToolUse undo2 items '// removed'
+# A different valid approval cannot clear the unrelated pending occurrence.
+rm "$tmp/project/app/second/route.ts"
+ordinary PostToolUse undoOther
+event PreToolUse other second | grep '"permissionDecision": "ask"'
+printf %s "$route" > "$tmp/project/app/second/route.ts"
+event PostToolUse other second
+if event Stop stillDue 2>"$tmp/due"; then exit 1; fi
+grep -F 'app/items/' "$tmp/due"
+if grep -F 'app/second/' "$tmp/due"; then exit 1; fi
+rm "$tmp/project/app/items/route.ts"
+ordinary PostToolUse undo2
 event PreToolUse retry | grep '"permissionDecision": "ask"'
 printf %s "$route" > "$tmp/project/app/items/route.ts"
 event PostToolUse retry
 event Stop resolved
+rm "$tmp/project/app/items/route.ts"
+ordinary PostToolUse undo3
+event PreToolUse changed | grep '"permissionDecision": "ask"'
+printf %s "$route" > "$tmp/project/app/items/route.ts"
+event PostToolUse changed items '// wrong input'
+event PostToolUse changed
+if event Stop changedInput; then exit 1; fi
+rm "$tmp/project/app/items/route.ts"
+ordinary PostToolUse undo4
+event PreToolUse stale | grep '"permissionDecision": "ask"'
+printf %s "$route" > "$tmp/project/app/items/route.ts"
+printf '{"lockVersion":1,"release":"v2026.12.28","url":"https://example.org","indexSha256":"%064d","packs":{},"consumers":{}}' 0 > "$tmp/project/.code-assist/packs-lock.json"
+if event PostToolUse stale; then exit 1; fi
+rm "$tmp/project/.code-assist/packs-lock.json"
+event PostToolUse stale
+if event Stop restored; then exit 1; fi
+rm "$tmp/project/app/items/route.ts"
+ordinary PostToolUse undo5
+event PreToolUse policyChange | grep '"permissionDecision": "ask"'
+printf %s "$route" > "$tmp/project/app/items/route.ts"
+run policy rule "$key" accept
+if event PostToolUse policyChange; then exit 1; fi
 echo '{"version":1,"overrides":{}}' > "$tmp/project/.code-assist/rule-policy.json"
 if run check; then exit 1; fi
 if [ -n "${1:-}" ]; then

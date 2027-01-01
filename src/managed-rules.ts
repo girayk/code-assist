@@ -169,7 +169,7 @@ const binding = (event: Event, scope: Scope) =>
       event.tool_name,
       event.tool_input,
       event.permission_mode,
-      scope,
+      scope.root, scope.revision, scope.before, scope.after, scope.sequence, scope.findings,
     ]),
   );
 function reserve(file: string, data: string) {
@@ -197,21 +197,21 @@ export function challenge(
     ) && nonce
   );
 }
-export function cancel(dir: string, event: Event) {
+// Retire the ticket before loading locks, policy or the session checkpoint.
+// A failed verification (or crash) cannot leave a retryable approval.
+export function claim(dir: string, event: Event) {
   const file = ticket(dir, event);
-  if (file && fs.existsSync(file)) reserve(file + ".used", "cancelled");
-}
-// Only the managed host may generate the matching PostToolUse in this
-// profile. In an ordinary session even a syntactically valid event is inert.
-export function consume(dir: string, event: Event, scope: Scope) {
-  const file = ticket(dir, event);
-  if (!file || !fs.existsSync(file)) return false;
+  if (!file || !fs.existsSync(file) || !reserve(file + ".used", "spent")) return;
   const value = readRegularJson(file, 1024) as {
-    nonce: string;
     at: number;
     digest: string;
   };
-  if (!value || !reserve(file + ".used", value.nonce)) return false;
-  const age = Date.now() - value.at;
-  return age >= 0 && age < 120000 && value.digest === binding(event, scope);
+  if (!value) return;
+  let spent = false;
+  return (scope: Scope) => {
+    if (spent) return false;
+    spent = true;
+    const age = Date.now() - value.at;
+    return age >= 0 && age < 120000 && value.digest === binding(event, scope);
+  };
 }

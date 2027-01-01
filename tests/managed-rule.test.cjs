@@ -3,7 +3,8 @@ const test = require("node:test"),
 const fs = require("node:fs"),
   os = require("node:os"),
   path = require("node:path");
-const { challenge, consume, profile } = require("../.build/managed-rules");
+const { challenge, claim, profile } = require("../.build/managed-rules");
+const consume = (dir, e, scope) => claim(dir, e)?.(scope) ?? false;
 const event = {
   tool_name: "Write",
   session_id: "s",
@@ -38,6 +39,7 @@ test("one tool approval is bound to the exact view, evidence, project, session, 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "managed-"));
   t.after(() => fs.rmSync(dir, { force: true, recursive: true }));
   for (const [i, patch] of [
+    { sequence: 1 },
     { revision: "other" },
     { root: "other" },
     { before: "different" },
@@ -72,8 +74,18 @@ test("simultaneous consumers cannot reuse a manual transition", async t => {
   assert.ok(challenge(dir, event, spec));
   const run = require("node:util").promisify(require("node:child_process").execFile);
   const attempt = () => run(process.execPath, ["-e",
-    "console.log(require('./.build/managed-rules').consume(...JSON.parse(process.argv[1])))",
+    "const [dir,e,s]=JSON.parse(process.argv[1]); console.log(require('./.build/managed-rules').claim(dir,e)?.(s) ?? false)",
     JSON.stringify([dir, event, spec])]);
   const results = await Promise.all([attempt(), attempt()]);
   assert.deepEqual(results.map(r => r.stdout.trim()).sort(), ["false", "true"]);
+});
+
+test("abandoned verification retires the request even when the old lock returns", t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "managed-"));
+  t.after(() => fs.rmSync(dir, { force: true, recursive: true }));
+  assert.ok(challenge(dir, event, spec));
+  const verify = claim(dir, event);
+  assert.equal(claim(dir, event), undefined);
+  assert.equal(verify({...spec, revision:"changed"}), false);
+  assert.equal(verify(spec), false);
 });
