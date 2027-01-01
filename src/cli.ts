@@ -25,7 +25,7 @@ import {
   writePackUpdateStatus,
 } from "./registry";
 import { append, hash, Report, Finding, sourceFile } from "./model";
-import { challenge, consume, managed, profile } from "./managed-rules";
+import { cancel, challenge, consume, managed, profile } from "./managed-rules";
 import { ownerUpdate, policyEpoch, readRulePolicy, ruleList, ruleDecision, ruleAudit } from "./rule-policy";
 import { compare, openPasses, reconcile } from "./reconcile";
 import {
@@ -1511,6 +1511,11 @@ function main() {
   }
   const hook = event.hook_event_name,
     tool = event.tool_name;
+  if (hook === "PostToolUseFailure") {
+    const dir = managed(root);
+    if (dir) cancel(dir, event);
+    return;
+  }
   const store = state(root, event.session_id);
   const context = (message: string) => {
     if (message)
@@ -1786,6 +1791,8 @@ function mightMutateStateDir(cmd: string): boolean {
     view: string;
     files: Record<string, string>;
     previews: Previews;
+    // Separate from the prompt baseline used by ordinary enforcement.
+    transition?: { view: string; sequence: number; live: Finding[] };
     policyBaseline?: {
       rawSql: RawSqlFinding[];
       standards: StandardFinding[];
@@ -1864,6 +1871,18 @@ function mightMutateStateDir(cmd: string): boolean {
   function checkpoint(payload: Checkpoint) {
     return { payload, checksum: digest(payload) };
   }
+  // Allocate exact occurrences, never a reusable allowance by rule or subject.
+  function retainLive(live: Finding[], candidates: Finding[]) {
+    const counts = new Map<string, number>();
+    for (const f of live) counts.set(digest(f), (counts.get(digest(f)) ?? 0) + 1);
+    return candidates.filter(f => {
+      const key = digest(f);
+      const n = counts.get(key) ?? 0;
+      if (!n) return false;
+      counts.set(key, n - 1);
+      return true;
+    });
+  }
   function capture(
     r: Report,
     files: Record<string, string>,
@@ -1881,10 +1900,14 @@ function mightMutateStateDir(cmd: string): boolean {
     const outstanding = recovered
       ? reconcile(previous.report, r, previous.pending).pending
       : previous?.pending;
-    const { accepted, pending } =
-      previous && outstanding?.length
-        ? reconcile(previous.report, r, outstanding, true)
+    const due = [...(outstanding ?? []), ...(previous?.transition?.live ?? [])];
+    const { accepted, pending: unresolved } =
+      previous && due.length
+        ? reconcile(previous.report, r, due, true)
         : { accepted: r.findings, pending: [] };
+    const live = new Set(retainLive(previous?.transition?.live ?? [],
+      unresolved.filter(f => r.findings.includes(f))));
+    const pending = unresolved.filter(f => !live.has(f));
     const polBase = !hasActivePolicy
       ? undefined
       : previous?.view === view && previous.policyBaseline
@@ -1902,6 +1925,9 @@ function mightMutateStateDir(cmd: string): boolean {
       checkpoint({
         revision,
         view,
+        ...(previous?.transition && {transition: {
+          view, sequence: previous.transition.sequence + 1, live: [...live],
+        }}),
         files: digests(files),
         previews,
         pending,
@@ -1990,7 +2016,7 @@ function mightMutateStateDir(cmd: string): boolean {
     const previous = baseline();
     const beforeView = fingerprint(before);
     const reuseBaseline = Boolean(
-      previous && previous.pending.length === 0 && beforeView === previous.view,
+      previous && !previous.transition && previous.pending.length === 0 && beforeView === previous.view,
     );
     const known = latest && !changes(latest, digests(before)).length;
     const a = !known && reuseBaseline ? previous!.report : run(before);
@@ -2186,11 +2212,11 @@ function mightMutateStateDir(cmd: string): boolean {
     if (diff.ask?.length) {
       const dir = managed(root);
       const reason = [brief(diff), ...askNotes].join("\n");
-      if (!dir || (previous && previous.view !== beforeView))
+      if (!dir || (previous && (previous.transition?.view ?? previous.view) !== beforeView))
         return deny(reason + "\nPending owner decision. Start a verified manual session on the current view.");
       verify(before,file);
       const nonce = challenge(dir,event,{root,revision,before:beforeView,
-        after:fingerprint(proposed),findings:diff.ask});
+        sequence:previous?.transition?.sequence ?? 0,after:fingerprint(proposed),findings:diff.ask});
       if (!nonce) return deny(reason + "\nPending owner decision. Unsupported or repeated request.");
       return deny(reason + "\nReview this edit once. Request " + nonce, "ask");
     }
@@ -2236,7 +2262,7 @@ function mightMutateStateDir(cmd: string): boolean {
       if (
         hook === "PostToolUse" &&
         !["Write", "Edit"].includes(tool) &&
-        previous.pending.length === 0 &&
+        !previous.transition && previous.pending.length === 0 &&
         Object.keys(previous.previews).length === 0 &&
         fingerprint(currentFiles) === previous.view
       ) {
@@ -2256,20 +2282,34 @@ function mightMutateStateDir(cmd: string): boolean {
       // A post event alone has no authority. Only a previously challenged,
       // exact transition inside the enrolled manual profile can be acknowledged.
       const result = reconcile(previous.report, now, previous.pending);
-      if (hook === "PostToolUse" && result.diff.ask?.length && !result.diff.added.length &&
-          event.tool_response && typeof event.tool_response === "object") {
-        const dir = managed(root);
-        if (dir && consume(dir,event,{root,revision,before:previous.view,
-            after:fingerprint(currentFiles),findings:result.diff.ask})) {
-          const confirmed = new Set(result.diff.ask);
-          // Acknowledgement covers only the matched Ask set. Preserve any
-          // unrelated pending violations and never accept another tool call.
-          const findings = [...previous.report.findings, ...confirmed];
-          result.pending = result.pending.filter(f => !confirmed.has(f));
-          delete result.diff.ask;
-          return {expected:snapshotBaseline,contents:checkpoint({...previous,pending:result.pending,
-            report:{...previous.report,findings},previews:{}}),result};
+      const dir = managed(root);
+      if (dir) {
+        const before = previous.transition?.view ?? previous.view;
+        const sequence = previous.transition?.sequence ?? 0;
+        const after = fingerprint(currentFiles);
+        const asks = result.diff.ask ?? [];
+        const live = new Set(retainLive(previous.transition?.live ?? [], asks));
+        const remaining = asks.filter(f => !live.has(f));
+        const outstanding = new Set(retainLive(previous.pending, remaining));
+        const fresh = remaining.filter(f => !outstanding.has(f));
+        if (hook === "PostToolUse" && ["Write", "Edit"].includes(tool)) {
+          if (fresh.length && event.tool_response && typeof event.tool_response === "object" &&
+              consume(dir, event, {root, revision, before, after, sequence, findings: fresh})) {
+            for (const f of fresh) live.add(f);
+          } else cancel(dir, event);
         }
+        if (live.size) {
+          result.pending = result.pending.filter(f => !live.has(f));
+          const pendingAsk = asks.filter(f => !live.has(f));
+          if (pendingAsk.length) result.diff.ask = pendingAsk;
+          else delete result.diff.ask;
+        }
+        // Any observed removal retires its receipt. Even a return to identical
+        // bytes must not revive a challenge from an earlier transition.
+        return {expected: snapshotBaseline, contents: checkpoint({
+          ...previous, pending: result.pending, previews: {},
+          transition: {view: after, sequence: sequence + 1, live: [...live]},
+        }), result};
       }
       return {
         expected: snapshotBaseline,

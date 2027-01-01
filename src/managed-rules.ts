@@ -28,6 +28,7 @@ export function profile(root: string) {
       "PreToolUse",
       "PreSkillShellCommand",
       "PostToolUse",
+      "PostToolUseFailure",
       "Stop",
       "TaskCompleted",
     ].map((name) => [
@@ -36,6 +37,8 @@ export function profile(root: string) {
         {
           ...(name === "PreToolUse"
             ? { matcher: "^(Write|Edit|Bash|PowerShell|NotebookEdit)$" }
+            : name === "PostToolUseFailure"
+              ? { matcher: "^(Write|Edit)$" }
             : name === "PostToolUse"
               ? { matcher: "^(Read|Write|Edit|Bash|PowerShell)$" }
               : {}),
@@ -144,6 +147,7 @@ type Scope = {
   before: string;
   after: string;
   findings: unknown[];
+  sequence?: number;
 };
 function ticket(dir: string, event: Event) {
   if (
@@ -192,6 +196,10 @@ export function challenge(
       JSON.stringify({ nonce, at: now, digest: binding(event, scope) }),
     ) && nonce
   );
+}
+export function cancel(dir: string, event: Event) {
+  const file = ticket(dir, event);
+  if (file && fs.existsSync(file)) reserve(file + ".used", "cancelled");
 }
 // Only the managed host may generate the matching PostToolUse in this
 // profile. In an ordinary session even a syntactically valid event is inert.
