@@ -1,0 +1,165 @@
+{
+  "format": 1,
+  "type": "framework",
+  "name": "nest-cqrs",
+  "dependency": "@nestjs/cqrs",
+  "version": "12.1.3",
+  "requires": {
+    "@nestjs/core": "12.7.2",
+    "@nestjs/common": "12.7.2"
+  },
+  "evidence": [
+    "https://github.com/nestjs/cqrs/blob/8e6440476991bd5bf3911b29e8e00f11e5dda812/src/command-bus.ts#L107-L142",
+    "https://github.com/nestjs/cqrs/blob/8e6440476991bd5bf3911b29e8e00f11e5dda812/test/e2e/basic-flows.spec.ts#L51-L102",
+    "https://github.com/nestjs/cqrs/blob/8e6440476991bd5bf3911b29e8e00f11e5dda812/src/query-bus.ts#L106-L145",
+    "https://docs.nestjs.com/recipes/cqrs"
+  ],
+  "frameworkMethods": [
+    "execute",
+    "handle"
+  ],
+  "selectors": [
+    {
+      "feature": "cqrs",
+      "kind": "decorator",
+      "names": [
+        "CommandHandler",
+        "QueryHandler"
+      ],
+      "from": "@nestjs/cqrs",
+      "targets": [
+        "class"
+      ]
+    },
+    {
+      "feature": "cqrs",
+      "kind": "decorator",
+      "names": [
+        "CommandHandler",
+        "QueryHandler"
+      ],
+      "from": "@nestjs/cqrs",
+      "targets": [
+        "class"
+      ],
+      "argumentContract": {
+        "argument": 0,
+        "test": {
+          "kind": "constructor"
+        },
+        "rule": {
+          "id": "NEST-CQRS-003",
+          "advisory": true,
+          "source": "https://github.com/nestjs/cqrs/blob/9749fb760a231a10950f86d80292d2797c28f5f8/src/decorators/command-handler.decorator.ts#L24-L28",
+          "requirement": "@CommandHandler and @QueryHandler store metadata on their argument. A missing value, text or number throws while the class is defined. An object, a list or an arrow function is accepted, but no command or query ever reaches the handler.",
+          "fix": "Pass the command or query class, for example @CommandHandler(CreateOrderCommand)."
+        }
+      }
+    },
+    {
+      "feature": "cqrs",
+      "kind": "instance",
+      "from": "@nestjs/cqrs",
+      "names": [
+        "CommandBus"
+      ],
+      "members": [
+        "execute"
+      ],
+      "argumentContract": {
+        "member": "execute",
+        "argument": 0,
+        "test": {
+          "kind": "present"
+        },
+        "rule": {
+          "id": "NEST-CQRS-004",
+          "source": "https://github.com/nestjs/cqrs/blob/9749fb760a231a10950f86d80292d2797c28f5f8/src/command-bus.ts#L180-L190",
+          "requirement": "CommandBus.execute reads the prototype of the command it is given, which fails when no command is passed.",
+          "fix": "Pass a command instance, for example commandBus.execute(new CreateOrderCommand())."
+        }
+      }
+    },
+    {
+      "feature": "cqrs",
+      "kind": "instance",
+      "from": "@nestjs/cqrs",
+      "names": [
+        "QueryBus"
+      ],
+      "members": [
+        "execute"
+      ],
+      "argumentContract": {
+        "member": "execute",
+        "argument": 0,
+        "test": {
+          "kind": "present"
+        },
+        "rule": {
+          "id": "NEST-CQRS-005",
+          "source": "https://github.com/nestjs/cqrs/blob/9749fb760a231a10950f86d80292d2797c28f5f8/src/query-bus.ts#L174-L184",
+          "requirement": "QueryBus.execute reads the prototype of the query it is given, which fails when no query is passed.",
+          "fix": "Pass a query instance, for example queryBus.execute(new GetOrderQuery(id))."
+        }
+      }
+    }
+  ],
+  "participants": {
+    "entry": {
+      "from": "@nestjs/core",
+      "name": "NestFactory"
+    },
+    "methods": [
+      "create",
+      "createApplicationContext",
+      "createMicroservice"
+    ],
+    "decorator": {
+      "from": "@nestjs/common",
+      "name": "Module"
+    },
+    "imports": "imports",
+    "members": "providers",
+    "contracts": [
+      {
+        "marker": {
+          "from": "@nestjs/cqrs",
+          "name": "CommandHandler"
+        },
+        "kind": "instanceMethod",
+        "method": "execute",
+        "rule": {
+          "id": "NEST-CQRS-001",
+          "advisory": true,
+          "source": "https://github.com/nestjs/cqrs/blob/9749fb760a231a10950f86d80292d2797c28f5f8/src/command-bus.ts#L123-L127",
+          "requirement": "When CqrsModule is imported, a @CommandHandler provider without an execute method stops the startup with InvalidCommandHandlerException. A request-scoped handler fails only when its command is executed.",
+          "fix": "Implement execute on the registered handler instance."
+        }
+      },
+      {
+        "marker": {
+          "from": "@nestjs/cqrs",
+          "name": "QueryHandler"
+        },
+        "kind": "instanceMethod",
+        "method": "execute",
+        "rule": {
+          "id": "NEST-CQRS-002",
+          "advisory": true,
+          "source": "https://github.com/nestjs/cqrs/blob/9749fb760a231a10950f86d80292d2797c28f5f8/src/query-bus.ts#L126-L130",
+          "requirement": "When CqrsModule is imported, a @QueryHandler provider without an execute method stops the startup with InvalidQueryHandlerException. A request-scoped handler fails only when its query is executed.",
+          "fix": "Implement execute on the registered handler instance."
+        }
+      }
+    ],
+    "dynamic": {
+      "target": "module",
+      "await": true,
+      "inline": true,
+      "exclude": [
+        "forwardRef"
+      ]
+    }
+  }
+}

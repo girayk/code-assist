@@ -1,0 +1,171 @@
+{
+  "format": 1,
+  "type": "framework",
+  "name": "nest-sequelize",
+  "dependency": "@nestjs/sequelize",
+  "version": "12.0.1",
+  "requires": {},
+  "evidence": [
+    "https://github.com/nestjs/sequelize/blob/01504788c1b6257d3feef4b788e9c978f6bba9c4/lib/sequelize-core.module.ts#L163-L195",
+    "https://github.com/nestjs/sequelize/blob/01504788c1b6257d3feef4b788e9c978f6bba9c4/tests/unit/sequelize-core-retry.spec.ts#L32-L104",
+    "https://github.com/nestjs/sequelize/blob/01504788c1b6257d3feef4b788e9c978f6bba9c4/lib/sequelize.module.ts",
+    "https://github.com/nestjs/sequelize/blob/01504788c1b6257d3feef4b788e9c978f6bba9c4/lib/sequelize.providers.ts",
+    "https://github.com/nestjs/sequelize/blob/01504788c1b6257d3feef4b788e9c978f6bba9c4/lib/common/sequelize.decorators.ts",
+    "https://github.com/nestjs/sequelize/blob/01504788c1b6257d3feef4b788e9c978f6bba9c4/lib/common/sequelize.utils.ts",
+    "https://github.com/nestjs/sequelize/blob/01504788c1b6257d3feef4b788e9c978f6bba9c4/lib/sequelize.constants.ts"
+  ],
+  "entities": [
+    {
+      "call": {
+        "from": "sequelize-typescript",
+        "name": "Table"
+      },
+      "decorator": true
+    }
+  ],
+  "selectors": [
+    {
+      "feature": "sequelizeRegistration",
+      "kind": "call",
+      "names": [
+        "SequelizeModule.forRoot",
+        "SequelizeModule.forRootAsync"
+      ],
+      "from": "@nestjs/sequelize"
+    },
+    {
+      "kind": "decorator",
+      "names": [
+        "InjectModel"
+      ],
+      "feature": "sequelizeRegistration",
+      "from": "@nestjs/sequelize",
+      "targets": [
+        "parameter",
+        "property"
+      ],
+      "argumentContract": {
+        "argument": 0,
+        "test": {
+          "kind": "nonNullish"
+        },
+        "rule": {
+          "id": "NEST-SEQUELIZE-002",
+          "source": "https://github.com/nestjs/sequelize/blob/57db7b1741396c90e1ef46dc293eccfecfccf0aa/lib/common/sequelize.utils.ts#L20-L28",
+          "requirement": "@InjectModel() throws CircularDependencyException while the class is defined when the model is undefined or null. The usual cause is a circular import.",
+          "fix": "Pass a defined model class."
+        }
+      },
+      "link": {
+        "role": "read",
+        "argument": 0,
+        "channel": {
+          "argument": 1,
+          "fallback": "default"
+        }
+      }
+    },
+    {
+      "kind": "call",
+      "names": [
+        "getModelToken"
+      ],
+      "feature": "sequelizeRegistration",
+      "from": "@nestjs/sequelize",
+      "argumentContract": {
+        "argument": 0,
+        "test": {
+          "kind": "nonNullish"
+        },
+        "rule": {
+          "id": "NEST-SEQUELIZE-001",
+          "source": "https://github.com/nestjs/sequelize/blob/57db7b1741396c90e1ef46dc293eccfecfccf0aa/lib/common/sequelize.utils.ts#L20-L28",
+          "requirement": "getModelToken() throws CircularDependencyException when the model is undefined or null. The usual cause is a circular import.",
+          "fix": "Pass a defined model class."
+        }
+      },
+      "link": {
+        "role": "read",
+        "argument": 0,
+        "channel": {
+          "argument": 1,
+          "fallback": "default"
+        }
+      }
+    },
+    {
+      "kind": "call",
+      "names": [
+        "SequelizeModule.forFeature"
+      ],
+      "feature": "sequelizeRegistration",
+      "from": "@nestjs/sequelize",
+      "link": {
+        "role": "provide",
+        "argument": 0,
+        "channel": {
+          "argument": 1,
+          "fallback": "default"
+        },
+        "list": true
+      }
+    }
+  ],
+  "features": [
+    {
+      "container": {
+        "from": "@nestjs/common",
+        "name": "Module"
+      },
+      "global": {
+        "from": "@nestjs/common",
+        "name": "Global"
+      },
+      "deferred": {
+        "from": "@nestjs/common",
+        "name": "forwardRef"
+      },
+      "imports": "imports",
+      "exports": "exports",
+      "memberLists": [
+        "providers",
+        "controllers"
+      ],
+      "register": {
+        "call": {
+          "from": "@nestjs/sequelize",
+          "name": "SequelizeModule.forFeature"
+        },
+        "module": {
+          "from": "@nestjs/sequelize",
+          "name": "SequelizeModule"
+        },
+        "argument": 0,
+        "list": true,
+        "channel": {
+          "argument": 1,
+          "fallback": "default"
+        }
+      },
+      "inject": {
+        "decorator": {
+          "from": "@nestjs/sequelize",
+          "name": "InjectModel"
+        },
+        "argument": 0,
+        "channel": {
+          "argument": 1,
+          "fallback": "default"
+        }
+      },
+      "rule": {
+        "id": "NEST-SEQUELIZE-003",
+        "advisory": true,
+        "source": "https://github.com/nestjs/sequelize/blob/57db7b1741396c90e1ef46dc293eccfecfccf0aa/lib/sequelize.module.ts#L24-L35",
+        "test": "https://github.com/nestjs/sequelize/blob/57db7b1741396c90e1ef46dc293eccfecfccf0aa/tests/e2e/sequelize.spec.ts#L10-L31",
+        "requirement": "Check that the model is visible to the owning module on the requested Sequelize connection.",
+        "fix": "Register the model with SequelizeModule.forFeature on the requested connection, or make its model provider visible through a module import."
+      }
+    }
+  ]
+}
