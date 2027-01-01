@@ -21,7 +21,9 @@ export type Observation = Place & {
   pack?: string;
   consumer: string;
 };
+import type { RuleAction } from "./rule-policy";
 export type Finding = Place & {
+  rulePolicy?: {key: string; publisher: RuleAction; override?: RuleAction; effective: RuleAction};
   advisory?: true;
   assumed?: true;
   unverified?: {
@@ -57,6 +59,7 @@ export type Gap = {
   stopped?: true | "rules";
 };
 export type Binding = {
+  ruleLine?: {line: string; defaults?: Record<string, RuleAction>; advisory: string[]};
   packVersion?: string;
   revisionKey?: string;
   consumer: string;
@@ -76,6 +79,7 @@ export type Outcome = "pass" | "violation" | "unknown" | "inapplicable";
 // Why a check stayed open, and the place that has to change to decide it.
 export type Cause = { reason: string; file?: string; line?: number };
 export type Evaluation = Place & {
+  rulePolicy?: Finding["rulePolicy"];
   advisory?: true;
   // Every check with the outcome "unknown" has one.
   cause?: Cause;

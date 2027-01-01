@@ -1,6 +1,7 @@
 // Compares two reports. Free of the compiler, so that a hook which needs no new
 // analysis does not load the engine.
 import { append, type Finding, type Gap, type Report } from "./model";
+import { ruleDecision } from "./rule-policy";
 import { reuse } from "./reuse";
 
 export function fileMatch(gap: Gap) {
@@ -170,6 +171,8 @@ export function reconcile(
   );
   const added: Finding[] = [],
     advisory: Finding[] = [],
+    ask: Finding[] = [],
+    ignored: Finding[] = [],
     uncertain: Finding[] = [],
     pending: Finding[] = [],
     accepted: Finding[] = [];
@@ -177,6 +180,12 @@ export function reconcile(
     const key = findingKey(f);
     if (old.get(key)?.pop()) {
       if (prompt) accepted.push(f);
+      continue;
+    }
+    const decision = ruleDecision(f);
+    if (decision === "ignored") {
+      if (prompt) accepted.push(f);
+      else ignored.push(f);
       continue;
     }
     if (f.unverified) {
@@ -196,7 +205,12 @@ export function reconcile(
         continue;
       }
     }
-    if (f.advisory) {
+    if (decision === "ask") {
+      pending.push(f);
+      if (!prompt) ask.push(f);
+      continue;
+    }
+    if (decision === "advisory") {
       if (!prompt) advisory.push(f);
       continue;
     }
@@ -228,6 +242,8 @@ export function reconcile(
   return {
     diff: {
       added,
+      ...(ask.length ? { ask } : {}),
+      ...(ignored.length ? { ignored } : {}),
       advisory,
       uncertain,
       unknown: after.unknown,

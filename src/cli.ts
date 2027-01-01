@@ -25,6 +25,8 @@ import {
   writePackUpdateStatus,
 } from "./registry";
 import { append, hash, Report, Finding, sourceFile } from "./model";
+import { challenge, claim, managed, profile } from "./managed-rules";
+import { ownerUpdate, policyEpoch, readRulePolicy, ruleList, ruleDecision, ruleAudit } from "./rule-policy";
 import { compare, openPasses, reconcile } from "./reconcile";
 import {
   mapFilesEqual,
@@ -101,7 +103,7 @@ function reportAfterInit(root: string, timeout: number) {
       error: `The analysis took longer than ${timeout / 1000} seconds.${again}`,
     };
   try {
-    if (run.status === 0)
+    if (run.status === 0 || run.status === 4)
       return JSON.parse(run.stdout) as {
         path?: string;
         error?: string;
@@ -119,6 +121,13 @@ function main() {
   const root = path.resolve(
     event ? process.env.CLAUDE_PROJECT_DIR || event.cwd : process.cwd(),
   );
+  let verifyTransition: ReturnType<typeof claim>;
+  if ((event?.hook_event_name === "PostToolUse" || event?.hook_event_name === "PostToolUseFailure") &&
+      ["Write", "Edit"].includes(event.tool_name)) {
+    const dir = managed(root);
+    if (dir) verifyTransition = claim(dir, event);
+    if (event.hook_event_name === "PostToolUseFailure") return;
+  }
   const fail = (e: unknown) => {
     const message = (e instanceof Error ? e.message : "Invalid input").slice(
       0,
@@ -176,7 +185,19 @@ function main() {
     });
     return;
   }
-  if (mode === "policy") {
+  const rulesMode = mode === "policy" && process.argv[3] === "rule";
+  if (mode === "policy" && process.argv[3] === "profile") {
+    output(profile(root));
+    return;
+  }
+  if (mode === "policy" && process.argv[3] === "enroll") {
+    if (process.argv.length !== 4 || !config(root)) stop("Initialize project before owner enrollment");
+    output(ownerUpdate(root));
+    return;
+  }
+  if (rulesMode && process.argv.length > 5 && !managed(root))
+    stop("Rule changes require an enrolled owner terminal");
+  if (mode === "policy" && !rulesMode) {
     const sub = process.argv[3] ?? "show";
     const currentPolicy = readPolicy(root);
     const draft = () => {
@@ -379,7 +400,7 @@ function main() {
         process.exitCode = 1;
         return;
       }
-      if (!consumePanelGrant(dataDir, action)) {
+      if (action === "rule" || !consumePanelGrant(dataDir, action)) {
         process.stdout.write(
           `code-assist · action "${action}" refused (must be triggered by a user click).\n`,
         );
@@ -517,7 +538,7 @@ function main() {
       }).then(res => {
         output({
           ...res,
-          ...(legacy && {warning: "Legacy clients use the old lock. Upgrade all clients."}),
+          ...(legacy && {warning: "Legacy clients use the old lock and ignore rule policy. Upgrade all clients."}),
           ...(!process.argv.includes("--no-report") && !res.missing.length && {report: reportAfterInit(root,480_000)}),
         });
         if (res.missing.length) process.exitCode = 3;
@@ -585,6 +606,7 @@ function main() {
       .catch(fail);
     return;
   }
+  if (!cfg && (rulesMode || (event && managed(root)))) stop("Managed project must remain initialized");
   if (!cfg && !panelAnalyzeMode) {
     if (!event) output({ enabled: false });
     return;
@@ -808,6 +830,8 @@ function main() {
   const packRelease =
     revisionLock?.release ?? existingLock?.release ?? activeCfg.registry?.release ?? DEFAULT_REGISTRY.release;
   const policy = readPolicy(root);
+  const epoch = policyEpoch(root);
+  const rulePolicy = readRulePolicy(root);
   const safeReadMap = () => {
     try {
       return readProjectMap(root);
@@ -1037,7 +1061,7 @@ function main() {
     ...(revisionLock?.unresolved.length
       ? ["Unresolved release evidence at sync: " + revisionLock.unresolved.join(", ")] : []),
     ...(revisionLock && fs.existsSync(path.join(root, ".code-assist/packs-lock.json"))
-      ? ["Legacy clients use a separate lock. Upgrade all clients."] : []),
+      ? ["Legacy clients use a separate lock and ignore rule preferences. Upgrade all clients."] : []),
   ];
   const withoutPack = (report: Report, files: Record<string, string>) => {
     const bound = new Set(report.bindings.map((x) => x.pack));
@@ -1119,7 +1143,7 @@ function main() {
         : analyze(
             files,
             packs,
-            { ...activeCfg, revisionFor, dtsRoot: root, partial: true },
+            { ...activeCfg, revisionFor, dtsRoot: root, partial: true, rulePolicy, listRules: rulesMode },
             changed && { report: latest!.report, changed },
           );
     latest = { files: next, report };
@@ -1134,6 +1158,10 @@ function main() {
     return checkedFiles(files, report);
   };
   const checkSettings = () => {
+    if (epoch !== policyEpoch(root) || digest(rulePolicy ?? null) !== digest(readRulePolicy(root) ?? null))
+      stop("Rule policy changed during analysis");
+    if (!revisionLock && digest(existingLock ?? null) !== digest(readPacksLock(root) ?? null))
+      stop("Legacy pack lock changed during analysis");
     if (digest(revisionLock ?? null) !== digest(readRevisionLock(root) ?? null))
       stop("Pack lock changed during analysis");
     if (digest(cfg ?? null) !== digest(config(root) ?? null))
@@ -1194,6 +1222,18 @@ function main() {
       ...summary,
     };
   };
+  if (rulesMode) {
+    const key = process.argv[4];
+    const rows = ruleList(current().bindings, rulePolicy);
+    if (process.argv.length > 5) {
+      const action = process.argv[5];
+      if (process.argv.length !== 6 || !key || !rows.some(row => row.key === key && (row.active || action === "default")))
+        stop("Expected one known rule or a retired override to reset");
+      checkSettings();
+      output(ownerUpdate(root, key, action));
+    } else output({rules: key ? rows.filter(row => row.key === key) : rows});
+    return;
+  }
   if (mode === "staged") {
     const a = staged(root, false, extra, documents, limited),
       b = staged(root, true, extra, documents, limited);
@@ -1270,6 +1310,7 @@ function main() {
       addedPolicy.some((f) => f.enforce === "deny")
     )
       process.exitCode = 1;
+    else if (diff.ask?.length) process.exitCode = 4;
     return;
   }
   if (!event) {
@@ -1323,8 +1364,12 @@ function main() {
       ];
       const mapRecordSummary = summarizeMapRecords(projectMap.records);
       const snap = buildAnalyzeSnapshot({
-        findings: result.findings,
-        policyFindings,
+        findings: result.findings.filter(f => ["deny", "advisory"].includes(ruleDecision(f))),
+        policyFindings: [
+          ...policyFindings,
+          ...result.findings.filter(f => ruleDecision(f) === "ask").map(f =>
+            ({ ...f, enforce: "ask" as const, message: "Pending owner decision. " + f.message })),
+        ],
         unknown: [
           ...result.unknown,
           ...compRes.gaps.map((g) => ({
@@ -1376,9 +1421,10 @@ function main() {
         },
       });
       const denied =
-        result.findings.some((f) => !f.advisory) ||
+        result.findings.some((f) => ruleDecision(f) === "deny") ||
         policyFindings.some((f) => f.enforce === "deny");
-      process.exitCode = denied ? 1 : result.unknown.length ? 3 : 0;
+      process.exitCode = denied ? 1 : result.findings.some(f => ruleDecision(f) === "ask")
+        ? 4 : result.unknown.length ? 3 : 0;
       return;
     }
     if (!["check", "map", "sync", "report"].includes(mode))
@@ -1433,7 +1479,9 @@ function main() {
           ]
         : [];
     if (mode === "report") {
-      output(saveReport(files, result, policyFindings));
+      const pending = result.findings.filter(f => ruleDecision(f) === "ask");
+      output({...saveReport(files, result, policyFindings), ...(pending.length ? {pending} : {})});
+      if (pending.length) process.exitCode = 4;
       return;
     }
     const summary = mode === "check" && process.argv.includes("--summary");
@@ -1451,6 +1499,7 @@ function main() {
             }
           : {
               ...result,
+              ...ruleAudit(result),
               inputs: undefined,
               methods: undefined,
               kept: undefined,
@@ -1460,9 +1509,10 @@ function main() {
     );
     if (mode === "check") {
       const denied =
-        result.findings.some((f) => !f.advisory) ||
+        result.findings.some((f) => ruleDecision(f) === "deny") ||
         policyFindings.some((f) => f.enforce === "deny");
-      process.exitCode = denied ? 1 : result.unknown.length ? 3 : 0;
+      process.exitCode = denied ? 1 : result.findings.some(f => ruleDecision(f) === "ask")
+        ? 4 : result.unknown.length ? 3 : 0;
     }
     return;
   }
@@ -1743,6 +1793,8 @@ function mightMutateStateDir(cmd: string): boolean {
     view: string;
     files: Record<string, string>;
     previews: Previews;
+    // Separate from the prompt baseline used by ordinary enforcement.
+    transition?: { view: string; sequence: number; live: Finding[] };
     policyBaseline?: {
       rawSql: RawSqlFinding[];
       standards: StandardFinding[];
@@ -1767,6 +1819,7 @@ function mightMutateStateDir(cmd: string): boolean {
     revisionLock ?? null,
     cfg,
     policy ?? null,
+    rulePolicy ?? null, epoch, existingLock ?? null,
     hash(fs.readFileSync(path.join(__dirname, "engine.cjs"), "utf8")),
   ]);
   // A missing or damaged copy only costs time.
@@ -1820,6 +1873,18 @@ function mightMutateStateDir(cmd: string): boolean {
   function checkpoint(payload: Checkpoint) {
     return { payload, checksum: digest(payload) };
   }
+  // Allocate exact occurrences, never a reusable allowance by rule or subject.
+  function retainLive(live: Finding[], candidates: Finding[]) {
+    const counts = new Map<string, number>();
+    for (const f of live) counts.set(digest(f), (counts.get(digest(f)) ?? 0) + 1);
+    return candidates.filter(f => {
+      const key = digest(f);
+      const n = counts.get(key) ?? 0;
+      if (!n) return false;
+      counts.set(key, n - 1);
+      return true;
+    });
+  }
   function capture(
     r: Report,
     files: Record<string, string>,
@@ -1837,10 +1902,14 @@ function mightMutateStateDir(cmd: string): boolean {
     const outstanding = recovered
       ? reconcile(previous.report, r, previous.pending).pending
       : previous?.pending;
-    const { accepted, pending } =
-      previous && outstanding?.length
-        ? reconcile(previous.report, r, outstanding, true)
+    const due = [...(outstanding ?? []), ...(previous?.transition?.live ?? [])];
+    const { accepted, pending: unresolved } =
+      previous && due.length
+        ? reconcile(previous.report, r, due, true)
         : { accepted: r.findings, pending: [] };
+    const live = new Set(retainLive(previous?.transition?.live ?? [],
+      unresolved.filter(f => r.findings.includes(f))));
+    const pending = unresolved.filter(f => !live.has(f));
     const polBase = !hasActivePolicy
       ? undefined
       : previous?.view === view && previous.policyBaseline
@@ -1858,6 +1927,9 @@ function mightMutateStateDir(cmd: string): boolean {
       checkpoint({
         revision,
         view,
+        ...(previous?.transition && {transition: {
+          view, sequence: previous.transition.sequence + 1, live: [...live],
+        }}),
         files: digests(files),
         previews,
         pending,
@@ -1946,7 +2018,7 @@ function mightMutateStateDir(cmd: string): boolean {
     const previous = baseline();
     const beforeView = fingerprint(before);
     const reuseBaseline = Boolean(
-      previous && previous.pending.length === 0 && beforeView === previous.view,
+      previous && !previous.transition && previous.pending.length === 0 && beforeView === previous.view,
     );
     const known = latest && !changes(latest, digests(before)).length;
     const a = !known && reuseBaseline ? previous!.report : run(before);
@@ -2087,6 +2159,7 @@ function mightMutateStateDir(cmd: string): boolean {
       });
       return deny(brief(diff, { showUnknown: true }));
     }
+    const askNotes: string[] = [];
     if (hasActivePolicy) {
       const cachedMap = safeReadMap()?.map;
       const beforePolRaw =
@@ -2133,8 +2206,21 @@ function mightMutateStateDir(cmd: string): boolean {
             rule: addedPolicy[0].rule,
           });
         }
-        return deny(formatPolicyFindings(addedPolicy), decision);
+        if (decision === "deny" || !diff.ask?.length)
+          return deny(formatPolicyFindings(addedPolicy), decision);
+        askNotes.push(formatPolicyFindings(addedPolicy));
       }
+    }
+    if (diff.ask?.length) {
+      const dir = managed(root);
+      const reason = [brief(diff), ...askNotes].join("\n");
+      if (!dir || (previous && (previous.transition?.view ?? previous.view) !== beforeView))
+        return deny(reason + "\nPending owner decision. Start a verified manual session on the current view.");
+      verify(before,file);
+      const nonce = challenge(dir,event,{root,revision,before:beforeView,
+        sequence:previous?.transition?.sequence ?? 0,after:fingerprint(proposed),findings:diff.ask});
+      if (!nonce) return deny(reason + "\nPending owner decision. Unsupported or repeated request.");
+      return deny(reason + "\nReview this edit once. Request " + nonce, "ask");
     }
     const home = owner(
       b.inputs!.map((x) => x.consumer).sort((x, y) => y.length - x.length),
@@ -2178,7 +2264,7 @@ function mightMutateStateDir(cmd: string): boolean {
       if (
         hook === "PostToolUse" &&
         !["Write", "Edit"].includes(tool) &&
-        previous.pending.length === 0 &&
+        !previous.transition && previous.pending.length === 0 &&
         Object.keys(previous.previews).length === 0 &&
         fingerprint(currentFiles) === previous.view
       ) {
@@ -2186,7 +2272,7 @@ function mightMutateStateDir(cmd: string): boolean {
           expected: snapshotBaseline,
           contents: undefined,
           result: {
-            diff: { added: [], advisory: [], uncertain: [], unknown: [], reuse: [] },
+            diff: { added: [], advisory: [], uncertain: [], unknown: [], reuse: [] } as ReturnType<typeof compare>,
             pending: [],
             accepted: [],
             hidden: 0,
@@ -2195,7 +2281,38 @@ function mightMutateStateDir(cmd: string): boolean {
       }
       const now = current(currentFiles);
       off = switchedOff(previous.report, now, currentFiles, packs, undefined, revisions?.byRevision);
+      // A post event alone has no authority. Only a previously challenged,
+      // exact transition inside the enrolled manual profile can be acknowledged.
       const result = reconcile(previous.report, now, previous.pending);
+      const dir = managed(root);
+      if (dir) {
+        const before = previous.transition?.view ?? previous.view;
+        const sequence = previous.transition?.sequence ?? 0;
+        const after = fingerprint(currentFiles);
+        const asks = result.diff.ask ?? [];
+        const live = new Set(retainLive(previous.transition?.live ?? [], asks));
+        const remaining = asks.filter(f => !live.has(f));
+        const outstanding = new Set(retainLive(previous.pending, remaining));
+        const fresh = remaining.filter(f => !outstanding.has(f));
+        if (hook === "PostToolUse" && ["Write", "Edit"].includes(tool)) {
+          if (fresh.length && event.tool_response && typeof event.tool_response === "object" &&
+              verifyTransition?.({root, revision, before, after, sequence, findings: fresh})) {
+            for (const f of fresh) live.add(f);
+          }
+        }
+        if (live.size) {
+          result.pending = result.pending.filter(f => !live.has(f));
+          const pendingAsk = asks.filter(f => !live.has(f));
+          if (pendingAsk.length) result.diff.ask = pendingAsk;
+          else delete result.diff.ask;
+        }
+        // Any observed removal retires its receipt. Even a return to identical
+        // bytes must not revive a challenge from an earlier transition.
+        return {expected: snapshotBaseline, contents: checkpoint({
+          ...previous, pending: result.pending, previews: {},
+          transition: {view: after, sequence: sequence + 1, live: [...live]},
+        }), result};
+      }
       return {
         expected: snapshotBaseline,
         contents:
@@ -2264,7 +2381,7 @@ function mightMutateStateDir(cmd: string): boolean {
       .join("\n");
     if (hook === "PostToolUse") return context(msg);
     if (
-      (diff.added.length || policyDenied || off.stopped.length) &&
+      (diff.added.length || diff.ask?.length || policyDenied || off.stopped.length) &&
       !event.stop_hook_active
     )
       stop(msg);

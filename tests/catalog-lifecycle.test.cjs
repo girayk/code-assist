@@ -81,7 +81,7 @@ test("same installed CLI follows only verified compatible updates and keeps ordi
         let body = fs.readFileSync(path.join("packs", f), "utf8");
         if (n === 2 && f.endsWith("/pack.json")) {
           const raw = JSON.parse(body);
-          if (p.name === "vite") raw.evidence.reverse();
+          if (p.name === "vite") raw.ruleDefaults = { "VITE-001": "ignore" };
           else raw.futureFeature = true;
           body = JSON.stringify(raw);
         }
@@ -112,7 +112,7 @@ test("same installed CLI follows only verified compatible updates and keeps ordi
           n === 2 && p.name === "zod"
             ? "99.0.0"
             : n === 2
-              ? "1.0.0-pre.3"
+              ? "1.0.0-pre.4"
               : "1.0.0-pre.2",
       });
     }
@@ -148,6 +148,20 @@ test("same installed CLI follows only verified compatible updates and keeps ordi
     });
   assert.equal(shell.status,0,shell.stderr);
   assert.deepEqual(JSON.parse(shell.stdout || "{}"),{});
+  const key = "npm/vite/v8#VITE-001";
+  const rule = async () => JSON.parse(await run("policy","rule",key)).rules[0];
+  assert.equal((await rule()).publisher,"accept");
+  await assert.rejects(run("policy","rule",key,"ignore"));
+  const managedFixture = process.env.TEST_MANAGED_FIXTURE === "/test-admin";
+  if (managedFixture) {
+    fs.writeFileSync("/test-admin/managed-settings.json", await run("policy","profile"), {flag:"wx"});
+    fs.writeFileSync("/test-admin/code-assist.json", JSON.stringify({
+      project: cwd, verifiedManualHost: "2.1.358", cli: before[1],
+    }), {flag:"wx"});
+    await run("policy","enroll");
+    await run("policy","rule",key,"ask");
+    assert.equal((await rule()).effective,"ask");
+  }
   publish(2);
   const update = () => {
     writePanelGrant(tmp, "update-packs");
@@ -168,6 +182,8 @@ test("same installed CLI follows only verified compatible updates and keeps ordi
   assert.ok(
     !requests.some((r) => r.startsWith("/" + "2".repeat(40) + "/npm/zod/")),
   );
+  assert.equal((await rule()).publisher,"ignore");
+  assert.equal((await rule()).packVersion,"1.0.2");
   routes.set(channel, initial);
   await assert.rejects(update());
   assert.deepEqual(lock(), current);
@@ -179,6 +195,11 @@ test("same installed CLI follows only verified compatible updates and keeps ordi
     fs.readFileSync(file(".code-assist/report/report.md"), "utf8"),
     /npm\/vite\/v8@1\.0\.2/,
   );
+  if (managedFixture) {
+    assert.equal((await rule()).effective,"ask");
+    assert.deepEqual(artifact(), before);
+    return;
+  }
   const firstProject = cwd;
   for (const cached of [true, false]) {
     cwd = path.join(tmp, "legacy-" + cached);

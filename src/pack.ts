@@ -79,6 +79,8 @@ export function parsePack(input: unknown) {
   const ids = checks.map((x) => x.id);
   if (new Set(ids).size !== ids.length)
     throw Error("Duplicate rule in " + p.name);
+  for (const id of Object.keys(p.ruleDefaults ?? {}))
+    if (!ids.includes(id)) throw Error("Unknown default rule " + id);
   for (const r of checks)
     if (r.since && lower(r.evidenceVersion ?? p.version, r.since))
       throw Error("Rule " + r.id + " starts after its evidence in " + p.name);
@@ -252,6 +254,7 @@ export function loadPackEntries(dir: string): PackEntry[] {
   const seenNames = new Set<string>();
   for (const ecosystem of readDirectory(dir, ".")) {
     if (ROOT_META.has(ecosystem)) continue;
+    if (ecosystem === "docs" && fs.lstatSync(path.join(dir, ecosystem)).isDirectory()) continue;
     if (!ECOSYSTEMS.has(ecosystem))
       throw Error("Unsupported pack ecosystem " + ecosystem);
     const ecoAbs = path.join(dir, ecosystem);

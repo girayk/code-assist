@@ -75,6 +75,7 @@ const releaseProof = z.union([
 export const schema = z
   .object({
     format: z.literal(1),
+    ruleDefaults: z.record(word, z.enum(["ignore", "accept", "ask"])).optional(),
     type: z.enum(["framework", "library", "integration", "orm"]),
     name: id,
     dependency: word,

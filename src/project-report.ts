@@ -1,8 +1,9 @@
 // The readable report of one project. It follows the format of the public test
 // reports (reports/FORMAT.md in code-assist-packs). Free of the compiler.
+import { reportedOutcome, ruleDecision } from "./rule-policy";
 import fs from "node:fs";
 import path from "node:path";
-import type { Evaluation, Finding, Outcome, Report } from "./model";
+import type { Evaluation, Finding, Report } from "./model";
 import { rules, type Pack } from "./pack";
 import type { Omitted } from "./workspace";
 import { explainCause } from "./project-report/causes";
@@ -19,13 +20,16 @@ import {
 } from "./project-report/format";
 export { explainCause } from "./project-report/causes";
 
-const NAMES: Record<Outcome, string> = {
+type ReportedOutcome = ReturnType<typeof reportedOutcome>;
+const NAMES: Record<ReportedOutcome, string> = {
   violation: "Failed",
   pass: "Passed",
   unknown: "Open",
   inapplicable: "Not applicable",
+  ignored: "Ignored",
+  pending: "Pending",
 };
-const ORDER = Object.keys(NAMES) as Outcome[];
+const ORDER = Object.keys(NAMES) as ReportedOutcome[];
 const HEADER = "| " + ORDER.map((x) => NAMES[x]).join(" | ") + " |";
 // Longer lists are only in the list of checks.
 const OPEN_ROWS = 300;
@@ -71,10 +75,10 @@ function groups<T>(rows: readonly T[], key: (row: T) => string) {
   }
   return map;
 }
-type Totals = Record<Outcome, number>;
+type Totals = Record<ReportedOutcome, number>;
 function tally(rows: readonly Evaluation[]): Totals {
-  const totals = { violation: 0, pass: 0, unknown: 0, inapplicable: 0 };
-  for (const row of rows) totals[row.outcome]++;
+  const totals = { violation: 0, pass: 0, unknown: 0, inapplicable: 0, ignored: 0, pending: 0 };
+  for (const row of rows) totals[reportedOutcome(row)]++;
   return totals;
 }
 const cells = (t: Totals) => ORDER.map((x) => number(t[x])).join(" | ");
@@ -113,8 +117,10 @@ export function buildProjectReport(input: ReportInput) {
   const open = checks.filter((x) => x.outcome === "unknown");
   const place = (a: Finding, b: Finding) =>
     compare(a.file, b.file) || a.line - b.line;
-  const errors = report.findings.filter((x) => !x.advisory).sort(place);
-  const warnings = report.findings.filter((x) => x.advisory).sort(place);
+  const errors = report.findings.filter((x) => ruleDecision(x) === "deny").sort(place);
+  const warnings = report.findings.filter((x) => ruleDecision(x) === "advisory").sort(place);
+  const pending = report.findings.filter(x => ruleDecision(x) === "ask").sort(place);
+  const ignored = report.findings.filter(x => ruleDecision(x) === "ignored").sort(place);
 
   // What the analysis could not read is either an open check or named under
   // "Not covered". Nothing may be left out without a word.
@@ -160,15 +166,19 @@ export function buildProjectReport(input: ReportInput) {
 
   const list =
     [
-      "library,rule,outcome,file,line,reason",
+      "library,rule,outcome,file,line,reason,rawOutcome,action,publisher,override",
       ...checks.map((x) =>
         [
           library(x.rule),
           x.rule,
-          NAMES[x.outcome],
+          NAMES[reportedOutcome(x)],
           x.file,
           x.line,
           reasonText(x),
+          x.outcome,
+          x.rulePolicy?.effective ?? "accept",
+          x.rulePolicy?.publisher ?? "accept",
+          x.rulePolicy?.override ?? "",
         ]
           .map(cell)
           .join(","),
@@ -180,6 +190,8 @@ export function buildProjectReport(input: ReportInput) {
     for (const line of lines) out.push(line);
   };
   const found = [
+    ...(pending.length ? [count(pending.length, "pending owner decision")] : []),
+    ...(ignored.length ? [count(ignored.length, "ignored finding")] : []),
     ...(errors.length ? [count(errors.length, "error")] : []),
     ...(warnings.length ? [count(warnings.length, "warning")] : []),
   ].join(" and ");
@@ -239,9 +251,11 @@ export function buildProjectReport(input: ReportInput) {
     "",
   );
   if (checks.length) {
-    const meaning: Record<Outcome, string> = {
+    const meaning: Record<ReportedOutcome, string> = {
       violation: "Code Assist found that the code breaks the rule",
       pass: "The code follows the rule",
+      pending: "A proven violation requires an owner decision for a new edit.",
+      ignored: "Policy skips enforcement. The original outcome is in the list of checks.",
       unknown:
         "The source does not show enough to decide, so nothing is reported",
       inapplicable:
@@ -266,7 +280,7 @@ export function buildProjectReport(input: ReportInput) {
   }
   if (found) {
     w("## Findings", "");
-    if (report.findings.length !== totals.violation)
+    if (!totals.pending && !totals.ignored && report.findings.length !== totals.violation)
       w(
         `The ${count(totals.violation, "failed check")} led to ${count(report.findings.length, "finding")}, because a check can point to more than one place.`,
         "",
@@ -286,6 +300,7 @@ export function buildProjectReport(input: ReportInput) {
           "|---|---|",
           `| Rule | ${code(x.rule)} ([source](${x.source})) |`,
           `| Severity | ${severity} |`,
+          ...(x.rulePolicy ? [`| Rule policy | ${x.rulePolicy.effective} (${x.rulePolicy.override ? "project" : "publisher"}) |`] : []),
           `| Library | ${code(library(x.rule) || x.pack)} ${text(versions.join(", "))} |`,
           ...(locations.length === 1
             ? [`| Location | ${link(x.file, x.line)} |`]
@@ -304,6 +319,11 @@ export function buildProjectReport(input: ReportInput) {
       x.related.length
         ? ", see also " + x.related.map((r) => link(r.file, r.line)).join(", ")
         : "";
+    for (const x of [...pending, ...ignored]) {
+      const label = ruleDecision(x) === "ask" ? "Pending owner decision" : "Ignored by policy";
+      const f = facts(x, label, [x]);
+      w(`### ${++index}. ${label} · ${code(x.rule)}`, "", ...f.table, ...f.body);
+    }
     for (const x of errors) {
       const f = facts(x, "Error", [x]);
       w(
@@ -316,7 +336,7 @@ export function buildProjectReport(input: ReportInput) {
     }
     const byWarning = [
       ...groups(warnings, (x) =>
-        JSON.stringify([x.rule, x.source, !!x.unverified, x.message]),
+        JSON.stringify([x.rule, x.source, !!x.unverified, x.message, x.rulePolicy]),
       ).values(),
     ].sort((a, b) => b.length - a.length || compare(a[0].rule, b[0].rule));
     for (const same of byWarning) {
@@ -476,7 +496,7 @@ export function buildProjectReport(input: ReportInput) {
       "",
       ...table(
         "| Library | Installed | Rules " + HEADER,
-        "|---|---|---:|---:|---:|---:|---:|",
+        "|---|---|---:|" + "---:|".repeat(ORDER.length),
         [
           ...bound.map(
             (b) =>
@@ -620,6 +640,8 @@ export function buildProjectReport(input: ReportInput) {
     summary: {
       checks: checks.length,
       failed: totals.violation,
+      ignored: totals.ignored,
+      pendingChecks: totals.pending,
       passed: totals.pass,
       open: totals.unknown,
       notApplicable: totals.inapplicable,

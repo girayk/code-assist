@@ -147,6 +147,12 @@ declare module "claude-code" {
       packFilter: PackFilter;
       selectedPack: string | null;
       packExpanded: boolean;
+      packRules: {
+        project: string;
+        rows: Array<{key: string; active: boolean; consumer?: string; installed?: string; packVersion?: string; evidence?: string; evidenceVersion?: string; publisher?: string; override?: string; effective?: string}>;
+        start: number;
+        filter: string;
+      };
       editing: RuleListId | null;
       result: string;
       busy: boolean;

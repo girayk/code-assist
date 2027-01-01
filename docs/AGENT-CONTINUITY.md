@@ -1,5 +1,9 @@
 # Agent Continuity & Engineering Playbook
 
+## Managed policy (pre.4 candidate)
+
+Read the [deployment gates](specs/managed-rule-deployment.md) before activation. The packs producer remains pinned to pre.3. Release and validate a compatible reader before introducing defaults.
+
 ## Independent pack lifecycle (pre.3 candidate)
 
 See the [registry specification](specs/external-pack-registry.md). The reader selects compatible revisions per consumer. Keep the frozen bootstrap checkout separate from the current catalog under test. Release and pin the reader before channel bootstrap. Project rule overrides and publisher defaults are deferred. Existing enforcement and ordinary shell permission behavior remain unchanged.
@@ -312,3 +316,6 @@ Before ending a session or opening a PR:
 3. Update `CHANGELOG.md` (`[Unreleased]`) and this file (`docs/AGENT-CONTINUITY.md`) if behavior, contracts, state, or pitfalls changed.
 4. Update your own untracked session notes, if you keep any.
 5. Push only when explicitly requested by the user. Never publish to a marketplace or change repo visibility without explicit authorization.
+## Managed rule preferences
+
+See [managed rule policy](specs/managed-rule-policy.md) and its [proof plan](specs/managed-rule-policy-plan.md). Preserve the raw evaluator outcomes and stable pack line plus rule ID. Never authorize overrides from a panel grant. Keep producer pinning separate from the reader release.

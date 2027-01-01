@@ -637,3 +637,48 @@ test("the report does not follow a link out of the project", (t) => {
   );
   assert.equal(fs.readFileSync(path.join(other, "keep.txt"), "utf8"), "keep");
 });
+
+test("ignored passing and violating candidates retain raw evidence without enforcement", () => {
+  const { summarize } = require("../.build/cli/summary");
+  const { compare } = require("../.build/reconcile");
+  const rule = "NEXT-APP-001";
+  const key = "npm/next/v16#" + rule;
+  const files = project(next, {
+    "app/extra/page.tsx": "export default function Extra(){}",
+    "app/items/page.tsx": "export default function Page(){}",
+  });
+  const changed = {
+    ...files,
+    "app/items/route.ts": "export function GET(){return new Response(null)}",
+  };
+  const settings = { rulePolicy: { version: 1, overrides: { [key]: "ignore" } } };
+  const report = analyze(changed, [next], settings);
+  const rows = report.evaluations.filter(e => e.rule === rule);
+  assert.deepEqual(rows.map(e => e.outcome).sort(), ["pass", "violation"]);
+  for (const row of rows) {
+    assert.equal(row.rulePolicy?.key, key);
+    assert.equal(row.rulePolicy.effective, "ignore");
+  }
+  const diff = compare(analyze(files, [next], settings), report);
+  assert.equal(diff.added.length, 0);
+  assert.equal(diff.ask, undefined);
+  assert.equal(diff.ignored.length, 1);
+  const passes = report.evaluations.filter(e => e.rule !== rule && e.outcome === "pass").length;
+  const { totals, byScope } = summarize(report);
+  for (const result of [totals, byScope[0]]) {
+    assert.equal(result.ignored, 2);
+    assert.equal(result.pass, passes);
+    assert.equal(result.violation, 0);
+    assert.equal(result.total, result.pass + result.ignored + result.unknown + result.inapplicable);
+  }
+  const { summary, page, list } = build(report);
+  assert.equal(summary.passed, passes);
+  assert.equal(summary.failed, 0);
+  assert.equal(summary.ignored, 2);
+  assert.equal(summary.errors, 0);
+  assert.match(page, /\| Ignored \| 2 \|/);
+  assert.doesNotMatch(page, /0 failed checks? led to/);
+  const csv = parse(list).filter(e => e.rule === rule);
+  assert.deepEqual(csv.map(e => e.rawOutcome).sort(), ["pass", "violation"]);
+  assert.ok(csv.every(e => e.outcome === "Ignored" && e.action === "ignore"));
+});

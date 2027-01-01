@@ -1,3 +1,4 @@
+import { reportedOutcome, ruleAudit } from "../rule-policy";
 import { type Pack } from "../pack";
 import { Report, sourceFile } from "../model";
 import { compare } from "../reconcile";
@@ -6,29 +7,24 @@ import { routeRoot } from "../packages";
 function summarize(report: Report) {
   const pct = (n: number, total: number) =>
     total ? Math.round((n * 1000) / total) / 10 : 0;
-  const totals = {
+  const counts = () => ({
     total: 0,
     pass: 0,
     unknown: 0,
     inapplicable: 0,
     violation: 0,
-  };
-  const scopes = new Map<
-    string,
-    { total: number; pass: number; unknown: number; inapplicable: number; violation: number }
-  >();
+    ignored: 0,
+    pending: 0,
+  });
+  const totals = counts();
+  const scopes = new Map<string, typeof totals>();
   for (const e of report.evaluations) {
+    const outcome = reportedOutcome(e);
     totals.total++;
-    totals[e.outcome]++;
-    const row = scopes.get(e.scope) ?? {
-      total: 0,
-      pass: 0,
-      unknown: 0,
-      inapplicable: 0,
-      violation: 0,
-    };
+    totals[outcome]++;
+    const row = scopes.get(e.scope) ?? counts();
     row.total++;
-    row[e.outcome]++;
+    row[outcome]++;
     scopes.set(e.scope, row);
   }
   const reasons = new Map<string, number>();
@@ -48,6 +44,7 @@ function summarize(report: Report) {
     reasons.set(key, (reasons.get(key) ?? 0) + 1);
   }
   return {
+    ...ruleAudit(report),
     totals: {
       ...totals,
       passPercent: pct(totals.pass, totals.total),
@@ -180,6 +177,7 @@ function brief(
           " " +
           x.source,
       ),
+    ...(d.ask ?? []).map(x => "Pending owner decision for " + x.rule + " " + x.file + ":" + x.line + " " + x.message + " " + x.source),
     ...d.advisory
       .slice(0, 3)
       .map(

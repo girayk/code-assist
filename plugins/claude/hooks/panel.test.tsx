@@ -201,6 +201,10 @@ test("uninitialized bar offers 1-click Initialize, Analyze findings offer Fix an
         },
       };
     }
+    if (argv.includes("rule")) {
+      return {value:{exitCode:0,stderr:"",isStdoutTruncated:false,isStderrTruncated:false,
+        stdout:JSON.stringify({rules:[{key:"npm/demo/v1#ONE",active:true,publisher:"accept",effective:"accept"}]})}};
+    }
     if (argv.includes("init")) {
       current = READY_STATE;
       return {
@@ -359,6 +363,12 @@ test("uninitialized bar offers 1-click Initialize, Analyze findings offer Fix an
   // Rules is now directly accessible from Details header (not inside Settings)
   await ui.press({ key: "done" });
   await ui.press({ key: "rules" });
+  const grantCount = writes.length;
+  const runCount = runs.length;
+  await ui.press({key:"propose-0-ask"});
+  expect(await ui.find({type:"Text",text:/policy rule 'npm\/demo\/v1#ONE' ask/})).toBeTruthy();
+  expect(writes.length).toBe(grantCount);
+  expect(runs.length).toBe(runCount);
   await ui.press({ key: "edit-nouns" });
   await ui.input({ key: "ed-add-nouns", text: "order", kind: "submit" });
   expect(
