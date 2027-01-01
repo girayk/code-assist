@@ -254,6 +254,7 @@ export function loadPackEntries(dir: string): PackEntry[] {
   const seenNames = new Set<string>();
   for (const ecosystem of readDirectory(dir, ".")) {
     if (ROOT_META.has(ecosystem)) continue;
+    if (ecosystem === "docs" && fs.lstatSync(path.join(dir, ecosystem)).isDirectory()) continue;
     if (!ECOSYSTEMS.has(ecosystem))
       throw Error("Unsupported pack ecosystem " + ecosystem);
     const ecoAbs = path.join(dir, ecosystem);

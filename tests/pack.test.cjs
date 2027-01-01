@@ -88,6 +88,7 @@ test("loadPacks loads scoped packages and rejects invalid layout", (t) => {
   // The public test reports of the packs repository are no packs.
   fs.mkdirSync(path.join(ok, "reports/projects"), { recursive: true });
   fs.writeFileSync(path.join(ok, "reports/report.md"), "# Test report\n");
+  writeJson(path.join(ok, "docs", "metadata.json"), {});
   assert.equal(loadPacks(ok).length, 1);
 
   const badEco = makeTemp(t);
